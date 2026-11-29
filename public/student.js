@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = 'py_exam_active_attempt_v2';
+  const STORAGE_KEY = 'py_exam_active_attempt_v3';
 
   let state = {
     examId: null,
@@ -133,15 +133,16 @@
         return;
       }
 
-      state.examId = exams[0].id;
-      loginExamTitle.textContent = exams[0].title;
-      cleanExamSubtitle.textContent = `משך המבחן: ${exams[0].duration_minutes} דקות • הזינו שם ותעודת זהות להתחלה`;
-      headerExamBadge.textContent = exams[0].title;
+      const defaultExam = exams[exams.length - 1];
+      state.examId = defaultExam.id;
+      loginExamTitle.textContent = defaultExam.title;
+      cleanExamSubtitle.textContent = `משך המבחן: ${defaultExam.duration_minutes} דקות • הזינו שם ותעודת זהות להתחלה`;
+      headerExamBadge.textContent = defaultExam.title;
       headerExamBadge.classList.remove('hidden');
 
       if (exams.length > 1) {
         selectPublicExam.innerHTML = exams
-          .map((e) => `<option value="${e.id}">${escapeHtml(e.title)} (${e.duration_minutes} דקות)</option>`)
+          .map((e) => `<option value="${e.id}" ${e.id === defaultExam.id ? 'selected' : ''}>${escapeHtml(e.title)} (${e.duration_minutes} דקות)</option>`)
           .join('');
         examSelectorGroup.classList.remove('hidden');
         selectPublicExam.addEventListener('change', () => {
@@ -423,9 +424,40 @@
     else if (q.question_type === 'code_trace_and_explain') {
       const numberedHtml = renderNumberedLinesBlock(cfg.numberedLines || []);
       const checkpoints = cfg.checkpoints || [];
+      const letters = ['א', 'ב', 'ג', 'ד'];
       const cpRows = checkpoints
         .map((cp) => {
           const val = (qAns.checkpoints && qAns.checkpoints[cp.id]) !== undefined ? qAns.checkpoints[cp.id] : '';
+          if (Array.isArray(cp.options) && cp.options.length > 0) {
+            const radiosHtml = cp.options
+              .map((optVal, idx) => {
+                const checked = String(val) === String(optVal) ? 'checked' : '';
+                return `
+                  <label style="display: flex; align-items: safe center; gap: 0.5rem; padding: 0.45rem 0.65rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-block-end: 0.35rem; cursor: pointer; background: #fff;">
+                    <input
+                      type="radio"
+                      name="cp-opt-${q.id}-${cp.id}"
+                      class="ans-trace-cp-radio"
+                      data-qid="${q.id}"
+                      data-cpid="${escapeHtml(cp.id)}"
+                      value="${escapeHtml(optVal)}"
+                      ${checked}
+                    >
+                    <span style="font-weight: 700; color: var(--primary);">${letters[idx] || ''}.</span>
+                    <code dir="ltr" style="font-family: var(--font-mono); font-size: 0.9rem;">${escapeHtml(optVal)}</code>
+                  </label>
+                `;
+              })
+              .join('');
+            return `
+              <div class="form-group" style="background: var(--bg-subtle); padding: 0.85rem; border-radius: var(--radius-sm);">
+                <label class="form-label">
+                  ${escapeHtml(cp.label)} <span style="color: var(--text-muted); font-weight: 400;">(${cp.points} נק')</span>
+                </label>
+                ${radiosHtml}
+              </div>
+            `;
+          }
           return `
             <div class="form-group" style="background: var(--bg-subtle); padding: 0.85rem; border-radius: var(--radius-sm);">
               <label class="form-label">
@@ -791,6 +823,17 @@
       };
       el.addEventListener('input', handler);
       el.addEventListener('change', handler);
+    });
+
+    document.querySelectorAll('.ans-trace-cp-radio').forEach((el) => {
+      el.addEventListener('change', () => {
+        const qId = el.dataset.qid;
+        const cpId = el.dataset.cpid;
+        if (!state.answers[qId]) state.answers[qId] = { checkpoints: {} };
+        if (!state.answers[qId].checkpoints) state.answers[qId].checkpoints = {};
+        state.answers[qId].checkpoints[cpId] = el.value;
+        scheduleDebouncedSave();
+      });
     });
 
     document.querySelectorAll('.ans-trace-cp').forEach((el) => {

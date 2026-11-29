@@ -147,67 +147,132 @@ function getDefaultExamData() {
       }
     },
 
-    // חלק א' - שאלה 2 (30 נקודות)
+    // חלק א' - שאלה 2 (30 נקודות - 4 מתוך 6 שורות עם 4 אפשרויות בחירה לכל שורה)
     {
       section_id: 'part_a',
       order_index: 2,
-      question_type: 'code_output',
+      question_type: 'io_table',
       title: 'שאלה 2 – פלט פקודות רצף על מחרוזות ורשימות (בחירה: ענו על 4 מתוך 6 שורות – 7.5 נק\' לשורה, סה"כ 30 נקודות)',
-      prompt: 'נתונים המשתנים ההתחלתיים הבאים. שימו לב: הפקודות בטבלה מתבצעות זו אחר זו ברצף. ענו על 4 מתוך 6 השורות (שני שליש – 7.5 נקודות לכל שורה נבחרת).',
+      prompt: 'נתונים המשתנים ההתחלתיים הבאים. שימו לב: הפקודות בטבלה מתבצעות זו אחר זו ברצף (שינוי ברשימה משפיע על השורות הבאות!). ענו על 4 מתוך 6 השורות ובחרו את הפלט המדויק מתוך 4 האפשרויות.',
       code_snippet: `str1 = "Python"\nstr2 = "Code25"\nlst = ["Hi", "Bye", "Ok"]`,
       points: 30,
       student_config: {
-        mode: 'sequential_table',
+        mode: 'io_table',
         maxBestItems: 4,
-        items: [
-          { id: 'q2_1', label: 'שורה 1', points: 5, direction: 'input_to_output', answerMode: 'text', code: `print(str1[0] + str2[-2:])` },
-          { id: 'q2_2', label: 'שורה 2', points: 5, direction: 'input_to_output', answerMode: 'text', code: `print(str1[1:4] + "-" + str2[::-1])` },
-          { id: 'q2_3', label: 'שורה 3', points: 5, direction: 'input_to_output', answerMode: 'text', code: `print('o' in str1 and 'z' not in str2)` },
-          { id: 'q2_4', label: 'שורה 4', points: 5, direction: 'input_to_output', answerMode: 'text', code: `lst.append(str1[:2])\nprint(lst)` },
-          { id: 'q2_5', label: 'שורה 5', points: 5, direction: 'input_to_output', answerMode: 'text', code: `x = lst.pop(1)\nlst.insert(0, x)\nprint(lst)` },
-          { id: 'q2_6', label: 'שורה 6', points: 5, direction: 'input_to_output', answerMode: 'text', code: `print(len(lst), str2.isdigit())` }
-        ]
-      },
-      grading_config: {
         items: [
           {
             id: 'q2_1',
-            points: 5,
+            label: 'שורה 1',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `print(str1[0] + str2[-2:])`,
+            options: ['P25', 'Py25', 'PCode', 'n25']
+          },
+          {
+            id: 'q2_2',
+            label: 'שורה 2',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `print(str1[1:4] + "-" + str2[::-1])`,
+            options: ['yth-52edoC', 'Pyt-52edoC', 'ytho-Code25', 'yth-Code52']
+          },
+          {
+            id: 'q2_3',
+            label: 'שורה 3',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `print('o' in str1 and 'z' not in str2)`,
+            options: ['True', 'False', 'o in Python', 'Error']
+          },
+          {
+            id: 'q2_4',
+            label: 'שורה 4',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `lst.append(str1[:2])\nprint(lst)`,
+            options: [
+              "['Hi', 'Bye', 'Ok', 'Py']",
+              "['Py', 'Hi', 'Bye', 'Ok']",
+              "['Hi', 'Bye', 'Ok', 'Pyt']",
+              "['Hi', 'Bye', 'Py']"
+            ]
+          },
+          {
+            id: 'q2_5',
+            label: 'שורה 5',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `x = lst.pop(1)\nlst.insert(0, x)\nprint(lst)`,
+            options: [
+              "['Bye', 'Hi', 'Ok', 'Py']",
+              "['Hi', 'Ok', 'Py', 'Bye']",
+              "['Ok', 'Hi', 'Bye', 'Py']",
+              "['Bye', 'Ok', 'Py']"
+            ]
+          },
+          {
+            id: 'q2_6',
+            label: 'שורה 6',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `print(len(lst), str2.isdigit())`,
+            options: ['4 False', '4 True', '3 False', '6 True']
+          }
+        ]
+      },
+      grading_config: {
+        maxBestItems: 4,
+        items: [
+          {
+            id: 'q2_1',
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: 'P25',
             acceptedOutputs: ['P25'],
             explanation: 'str1[0] הוא התו הראשון ב-"Python" כלומר "P", ו-str2[-2:] הם שני התווים האחרונים ב-"Code25" כלומר "25". חיבורם נותן P25.'
           },
           {
             id: 'q2_2',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: 'yth-52edoC',
             acceptedOutputs: ['yth-52edoC'],
             explanation: 'str1[1:4] חותך מהאינדקס 1 עד 3 ("yth"), ואילו str2[::-1] הופך את המחרוזת "Code25" ל-"52edoC". יחד עם המקף מתקבל yth-52edoC.'
           },
           {
             id: 'q2_3',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: 'True',
             acceptedOutputs: ['True'],
-            explanation: 'התו \'o\' אכן נמצא ב-"Python" (True) והתו \'z\' אינו נמצא ב-"Code25" (True). לכן True and True מחזיר True (עם אות T גדולה).'
+            explanation: 'התו \'o\' אכן נמצא ב-"Python" (True) והתו \'z\' אינו נמצא ב-"Code25" (True). לכן True and True מחזיר True.'
           },
           {
             id: 'q2_4',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: "['Hi', 'Bye', 'Ok', 'Py']",
             acceptedOutputs: ["['Hi', 'Bye', 'Ok', 'Py']"],
             explanation: 'החיתוך str1[:2] מחזיר את 2 התווים הראשונים של "Python" כלומר \'Py\', והפעולה lst.append מוסיפה אותו לסוף הרשימה.'
           },
           {
             id: 'q2_5',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: "['Bye', 'Hi', 'Ok', 'Py']",
             acceptedOutputs: ["['Bye', 'Hi', 'Ok', 'Py']"],
             explanation: 'הפעולה lst.pop(1) מוציאה את האיבר שבאינדקס 1 (\'Bye\'), ו-lst.insert(0, x) מכניסה אותו לתחילת הרשימה באינדקס 0.'
           },
           {
             id: 'q2_6',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: '4 False',
             acceptedOutputs: ['4 False'],
             explanation: 'אורך הרשימה len(lst) לאחר ההוספה בשורה 4 הוא 4, ו-str2.isdigit() מחזיר False כי "Code25" מכילה גם אותיות ולא רק ספרות.'
@@ -216,43 +281,71 @@ function getDefaultExamData() {
       }
     },
 
-    // חלק ב' - שאלה 3 (15 נקודות)
+    // חלק ב' - שאלה 3 (15 נקודות - 2 מתוך 3 סעיפים עם 4 אפשרויות בחירה לכל סעיף)
     {
       section_id: 'part_b',
       order_index: 3,
-      question_type: 'code_output',
+      question_type: 'io_table',
       title: 'שאלה 3 – מעקב אחרי לולאות (בחירה: ענו על 2 מתוך 3 סעיפים – 7.5 נק\' לסעיף, סה"כ 15 נקודות)',
-      prompt: 'עקבו אחר קטעי הקוד הבאים. ענו על 2 מתוך 3 הסעיפים (שני שליש – 7.5 נקודות לכל סעיף נבחר) ורשמו מה יהיה הפלט המדויק.',
+      prompt: 'עקבו אחר קטעי הקוד הבאים. ענו על 2 מתוך 3 הסעיפים (שני שליש – 7.5 נקודות לכל סעיף נבחר) ובחרו את הפלט המדויק מתוך 4 האפשרויות.',
       code_snippet: '',
       points: 15,
       student_config: {
-        mode: 'snippets',
+        mode: 'io_table',
         maxBestItems: 2,
-        items: [
-          { id: 'q3_1', label: 'סעיף 1', points: 5, direction: 'input_to_output', answerMode: 'text', code: `for i in range(12, 1, -3):\n    if i % 2 == 0:\n        print(i, end="")` },
-          { id: 'q3_2', label: 'סעיף 2', points: 5, direction: 'input_to_output', answerMode: 'text', code: `i = 1\nwhile i < 10:\n    if i % 3 == 1 or i % 4 == 0:\n        print(i, end="")\n    i = i + 2` },
-          { id: 'q3_3', label: 'סעיף 3', points: 5, direction: 'input_to_output', answerMode: 'text', code: `word = "abcdef"\nres = ""\nfor i in range(len(word)):\n    if i % 2 == 1:\n        res = word[i] + res\nprint(res)` }
-        ]
-      },
-      grading_config: {
         items: [
           {
             id: 'q3_1',
-            points: 5,
+            label: 'סעיף 1',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `for i in range(12, 1, -3):\n    if i % 2 == 0:\n        print(i, end="")`,
+            options: ['126', '12963', '1260', '93']
+          },
+          {
+            id: 'q3_2',
+            label: 'סעיף 2',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `i = 1\nwhile i < 10:\n    if i % 3 == 1 or i % 4 == 0:\n        print(i, end="")\n    i = i + 2`,
+            options: ['17', '179', '13579', '147']
+          },
+          {
+            id: 'q3_3',
+            label: 'סעיף 3',
+            points: 7.5,
+            direction: 'input_to_output',
+            answerMode: 'options',
+            code: `word = "abcdef"\nres = ""\nfor i in range(len(word)):\n    if i % 2 == 1:\n        res = word[i] + res\nprint(res)`,
+            options: ['fdb', 'bdf', 'eca', 'ace']
+          }
+        ]
+      },
+      grading_config: {
+        maxBestItems: 2,
+        items: [
+          {
+            id: 'q3_1',
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: '126',
             acceptedOutputs: ['126'],
             explanation: 'הערכים ב-range(12, 1, -3) הם 12, 9, 6, 3. מתוכם הזוגיים (i % 2 == 0) הם 12 ו-6. בגלל end="" הם מודפסים ברצף באותה שורה: 126.'
           },
           {
             id: 'q3_2',
-            points: 5,
-            expectedOutput: '179',
-            acceptedOutputs: ['179', '17'],
-            explanation: 'המשתנה i עובר על הערכים האי-זוגיים 1, 3, 5, 7, 9.'
+            points: 7.5,
+            answerMode: 'options',
+            expectedOutput: '17',
+            acceptedOutputs: ['17', '179'],
+            explanation: 'המשתנה i עובר על הערכים האי-זוגיים 1, 3, 5, 7, 9. מתוכם 1 ו-7 מקיימים i % 3 == 1.'
           },
           {
             id: 'q3_3',
-            points: 5,
+            points: 7.5,
+            answerMode: 'options',
             expectedOutput: 'fdb',
             acceptedOutputs: ['fdb'],
             explanation: 'הלולאה עוברת על האינדקסים האי-זוגיים 1 (\'b\'), 3 (\'d\'), 5 (\'f\'). בכל פעם התו משורשר לפני res (word[i] + res), ולכן הסדר מתהפך ומתקבל fdb.'
@@ -261,13 +354,13 @@ function getDefaultExamData() {
       }
     },
 
-    // חלק ג' - שאלה 4 (10 נקודות)
+    // חלק ג' - שאלה 4 (10 נקודות - עם 4 אפשרויות בחירה לכל פקודה ולסעיף ב')
     {
       section_id: 'part_c',
       order_index: 4,
       question_type: 'code_trace_and_explain',
       title: 'שאלה 4 – מעקב והבנת אלגוריתם על מחרוזות (10 נקודות)',
-      prompt: 'נתון קטע הקוד הממוספר הבא (שורות 1 עד 8). ענו על שני הסעיפים א\' ו-ב\':',
+      prompt: 'נתון קטע הקוד הממוספר הבא (שורות 1 עד 8). ענו על שני הסעיפים א\' ו-ב\' באמצעות בחירה מתוך 4 האפשרויות:',
       code_snippet: `(1) text = input()\n(2) words = text.strip().lower().split()\n(3) print(len(words))\n(4) words.insert(1, "not")\n(5) new_text = " ".join(words)\n(6) print(new_text)\n(7) raw = "".join(text.lower().split())\n(8) print(raw == raw[::-1])`,
       points: 10,
       student_config: {
@@ -282,13 +375,36 @@ function getDefaultExamData() {
           { line: 8, code: 'print(raw == raw[::-1])' }
         ],
         traceInputDisplay: '"Madam Im Adam "',
-        tracePrompt: 'א. (6 נק\' – 2 נקודות לכל פקודת הדפסה) עבור הקלט "Madam Im Adam " (שימו לב לרווח בסוף), מה יודפס בכל אחת מהשורות הבאות:',
+        tracePrompt: 'א. (6 נק\' – 2 נקודות לכל פקודת הדפסה) עבור הקלט "Madam Im Adam ", בחרו מה יודפס בכל אחת מהשורות הבאות:',
         checkpoints: [
-          { id: 'cp_3', label: 'פלט אחרי שורה (3):', line: 3, points: 2 },
-          { id: 'cp_6', label: 'פלט אחרי שורה (6):', line: 6, points: 2 },
-          { id: 'cp_8', label: 'פלט אחרי שורה (8):', line: 8, points: 2 }
+          {
+            id: 'cp_3',
+            label: 'פלט אחרי שורה (3):',
+            line: 3,
+            points: 2,
+            options: ['3', '4', '13', '14']
+          },
+          {
+            id: 'cp_6',
+            label: 'פלט אחרי שורה (6):',
+            line: 6,
+            points: 2,
+            options: [
+              'madam not im adam',
+              'Madam not Im Adam',
+              'not madam im adam',
+              'madam im not adam'
+            ]
+          },
+          {
+            id: 'cp_8',
+            label: 'פלט אחרי שורה (8):',
+            line: 8,
+            points: 2,
+            options: ['True', 'False', 'madamimadam', 'Error']
+          }
         ],
-        explainPrompt: 'ב. (4 נק\') מה בודקות ומדפיסות פקודות (7)–(8) באופן כללי עבור כל מחרוזת text? בחרו את התשובה הנכונה ביותר:',
+        explainPrompt: 'ב. (4 נק\') מה בודקות ומדפיסות פקודות (7)–(8) באופן כללי עבור כל מחרוזת text? בחרו את התשובה הנכונה מתוך 4 האפשרויות:',
         explainPoints: 4,
         explainOptions: [
           {

@@ -80,7 +80,7 @@ async function runVerification() {
     const rawStudentPayload = JSON.stringify(startRes.data);
     assert.strictEqual(rawStudentPayload.includes('grading_config'), false);
     assert.strictEqual(rawStudentPayload.includes('expectedOutput'), false);
-    assert.strictEqual(rawStudentPayload.includes('yth-52edoC'), false);
+    assert.strictEqual(rawStudentPayload.includes('sampleYes'), false);
     console.log('✅ Direct exam start (no entry code) & zero answer leakage verified.');
 
     const { attemptId, attemptToken, questions } = startRes.data;
@@ -89,31 +89,27 @@ async function runVerification() {
       qByOrder[q.order_index] = q;
     }
 
-    // 4. Submit answers with 1 minor case error in Q2.3 ('true' instead of 'True')
+    // 4. Submit answers with 1 minor case error in Q6.b1 ('MSG' instead of 'msg')
     const answersWithOneMinorMistake = {
       [qByOrder[1].id]: {
         items: {
           q1_1: { yes: ['7', '4'], no: ['3', '4'] },
           q1_2: { yes: ['2', '1'], no: ['2', '6'] },
-          q1_3: { yes: ['25', '12'], no: ['35', '12'] },
-          q1_4: { yes: ['abba'], no: ['abc'] },
-          q1_5: { yes: ['abca'], no: ['hello'] }
+          q1_3: { yes: ['25', '12'], no: ['35', '12'] }
         }
       },
       [qByOrder[2].id]: {
         items: {
           q2_1: 'P25',
           q2_2: 'yth-52edoC',
-          q2_3: 'true',
+          q2_3: 'True',
           q2_4: "['Hi', 'Bye', 'Ok', 'Py']"
-          // Answered 4 out of 6 rows (2/3 choice), with 1 minor case error in q2_3 (-1 point)
         }
       },
       [qByOrder[3].id]: {
         items: {
           q3_1: '126',
-          q3_2: '179',
-          q3_3: 'fdb'
+          q3_2: '17'
         }
       },
       [qByOrder[4].id]: {
@@ -138,7 +134,7 @@ async function runVerification() {
       },
       [qByOrder[6].id]: {
         blanks: {
-          b1: 'msg',
+          b1: 'MSG', // Minor case error ('MSG' instead of 'msg') -> -1 point (99/100)
           b2: 'size',
           b3: 'lst1',
           b4: 'size',
