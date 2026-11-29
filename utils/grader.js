@@ -783,7 +783,7 @@ async function gradeQuestion(question, studentAnswer) {
   }
 
   // ====================================================
-  // 5. code_completion (השלמת קוד חסר עם בדיקת פייתון והורדת 1 נק' על אותיות גדולות/גרשיים)
+  // 5. code_completion (השלמת קוד חסר עם תיבות בחירה של 4 אפשרויות על הקוד עצמו ומשקל זהה לכל השלמה)
   // ====================================================
   if (qType === 'code_completion') {
     const blanks = gradingConfig.blanks || [];
@@ -792,10 +792,12 @@ async function gradeQuestion(question, studentAnswer) {
     const blankDetails = {};
     const reportItems = [];
     let totalScore = 0;
+    const equalBlankMax = blanks.length > 0 ? Math.round((maxPoints / blanks.length) * 100) / 100 : 2;
+    let allBlanksCorrect = blanks.length > 0;
 
     for (const b of blanks) {
       const sBlank = studentBlanksCfg.find((x) => x.id === b.id) || {};
-      const bMax = Number(b.points || 2);
+      const bMax = equalBlankMax;
       const studentVal = String(studentBlanks[b.id] ?? '');
 
       const evalRes = evaluateWithMinorPenalty(
@@ -808,6 +810,9 @@ async function gradeQuestion(question, studentAnswer) {
         bMax
       );
 
+      if (evalRes.status !== 'correct') {
+        allBlanksCorrect = false;
+      }
       totalScore += evalRes.score;
       blankDetails[b.id] = {
         ...evalRes,
@@ -822,15 +827,19 @@ async function gradeQuestion(question, studentAnswer) {
         score: evalRes.score,
         maxPoints: bMax,
         status: evalRes.status,
-        studentAnswerDisplay: studentVal.trim() || '(לא הוזנה השלמה)',
+        studentAnswerDisplay: studentVal.trim() || '(לא נבחרה השלמה)',
         correctAnswerDisplay: (b.acceptedAnswers || []).join(' או '),
         explanation: b.explanation || '',
         feedback: evalRes.feedback
       });
     }
 
+    const finalQuestionScore = allBlanksCorrect
+      ? maxPoints
+      : Math.min(maxPoints, Math.round(totalScore * 100) / 100);
+
     return {
-      score: Math.round(totalScore * 100) / 100,
+      score: finalQuestionScore,
       maxPoints,
       needsManualReview: false,
       details: { blanks: blankDetails },
@@ -838,7 +847,7 @@ async function gradeQuestion(question, studentAnswer) {
         questionId: question.id,
         title: question.title,
         questionType: qType,
-        score: Math.round(totalScore * 100) / 100,
+        score: finalQuestionScore,
         maxPoints,
         items: reportItems
       }

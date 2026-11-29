@@ -1,44 +1,42 @@
 /**
- * מבחן מסכם בשפת Python – כיתה ט' (100 נקודות, 7 שאלות מלאות מתוך קובץ ה-PDF)
- * כלל בחירה: בכל שאלה עם 3 סעיפים ומעלה – עונים על שני שליש מהסעיפים (מעוגל כלפי מטה):
- * - שאלות 1–4 (8 סעיפים בכל שאלה): עונים על 5 מתוך 8 סעיפים (3.6 נק' לסעיף = 18 נק' לשאלה)
- * - שאלות 5–6 (3 סעיפים בכל שאלה): עונים על 2 מתוך 3 סעיפים (4.5 נק' לסעיף = 9 נק' לשאלה)
- * - שאלה 7 (שאלת חובה): 10 נק'
- * סה"כ: 18*4 + 9*2 + 10 = 100 נקודות!
+ * פייתון ט מתוקן (100 נקודות, 7 שאלות מלאות מתוך קובץ ה-PDF)
+ * - שאלות 1–4: עונים על 6 מתוך 8 סעיפים – משקל זהה של 3 נק' לכל סעיף (18 נק' לשאלה, סה"כ 72 נק')
+ * - שאלות 5–6: עונים על כל 3 הסעיפים – משקל זהה של 3 נק' לכל סעיף (9 נק' לשאלה, סה"כ 18 נק')
+ * - שאלה 7: השלמת קוד משולב על התיבה עצמה בתוך הקוד (4 אפשרויות בכל תיבה, משקל זהה לכל 6 התיבות – סה"כ 10 נק')
  */
 function getGrade9ExamData() {
   const sections = [
     {
       id: 'sec_1_4',
       title: 'חלק א\' – תנאים, לולאות, מחרוזות ורשימות (שאלות 1–4)',
-      subtitle: '72 נקודות (בכל שאלה: בחירה של 5 מתוך 8 סעיפים – 3.6 נק\' לסעיף, 18 נק\' לשאלה)',
+      subtitle: '72 נקודות (בכל שאלה: ענו על 6 מתוך 8 סעיפים – 3 נק\' לכל סעיף, 18 נק\' לשאלה)',
       maxPoints: 72,
-      description: 'בכל אחת מהשאלות 1 עד 4 יש לענות על 5 מתוך 8 סעיפים (שני שליש מעוגל כלפי מטה). אם תענו על יותר מ-5, ייחשבו עבורכם 5 הסעיפים הגבוהים ביותר.'
+      description: 'בכל אחת מהשאלות 1 עד 4 יש לענות על 6 מתוך 8 סעיפים (לכל סעיף משקל זהה של 3 נקודות).'
     },
     {
       id: 'sec_5_6',
       title: 'חלק ב\' – הבנת קוד משולב ואיתור שגיאות (שאלות 5–6)',
-      subtitle: '18 נקודות (בכל שאלה: בחירה של 2 מתוך 3 סעיפים – 4.5 נק\' לסעיף, 9 נק\' לשאלה)',
+      subtitle: '18 נקודות (בכל שאלה: ענו על כל 3 הסעיפים – 3 נק\' לכל סעיף, 9 נק\' לשאלה)',
       maxPoints: 18,
-      description: 'בכל אחת מהשאלות 5 ו-6 יש לענות על 2 מתוך 3 סעיפים (שני שליש).'
+      description: 'בכל אחת מהשאלות 5 ו-6 יש לענות על כל 3 הסעיפים (לכל סעיף משקל זהה של 3 נקודות).'
     },
     {
       id: 'sec_7',
       title: 'חלק ג\' – השלמת קוד משולב (שאלה 7 – שאלת חובה)',
-      subtitle: '10 נקודות',
+      subtitle: '10 נקודות (6 תיבות השלמה בתוך הקוד במשקל זהה)',
       maxPoints: 10,
-      description: 'שאלת חובה: השלימו את 6 המקומות החסרים בתוכנית הפייתון.'
+      description: 'הקליקו על כל אחת מ-6 תיבות ההשלמה המשובצות בתוך הקוד ובחרו את ההשלמה הנכונה מתוך 4 האפשרויות.'
     }
   ];
 
   // ====================================================
-  // שאלה 1: תנאים וביטויים בוליאניים (5 מתוך 8 סעיפים – 3.6 נק' לסעיף, סה"כ 18 נק')
+  // שאלה 1: תנאים וביטויים בוליאניים (ענו על 6 מתוך 8 סעיפים – 3 נק' לסעיף, סה"כ 18 נק')
   // ====================================================
   const q1Items = [
     {
       id: 'g9_q1_1',
       label: 'סעיף 1',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 > num2:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=10, num2=5',
       sampleNo: 'num1=5, num2=10',
@@ -47,7 +45,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_2',
       label: 'סעיף 2',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 + num2 == 20:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=12, num2=8',
       sampleNo: 'num1=10, num2=5',
@@ -56,7 +54,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_3',
       label: 'סעיף 3',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 * 2 != num2:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=3, num2=10',
       sampleNo: 'num1=3, num2=6',
@@ -65,7 +63,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_4',
       label: 'סעיף 4',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 - num2 >= 5:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=10, num2=4',
       sampleNo: 'num1=6, num2=4',
@@ -74,7 +72,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_5',
       label: 'סעיף 5',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 % 2 == 0 and num2 > 10:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=4, num2=12',
       sampleNo: 'num1=3, num2=12',
@@ -83,7 +81,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_6',
       label: 'סעיף 6',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif num1 // 10 == 3 or num2 % 10 == 3:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=35, num2=10',
       sampleNo: 'num1=25, num2=14',
@@ -92,7 +90,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_7',
       label: 'סעיף 7',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif (num1 + num2) % 5 == 0 and num1 != num2:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=2, num2=3',
       sampleNo: 'num1=5, num2=5',
@@ -101,7 +99,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q1_8',
       label: 'סעיף 8',
-      points: 3.6,
+      points: 3,
       code: `num1 = int(input())\nnum2 = int(input())\nif (num1 % 3 == 0 or num2 // 2 == 4) and num1 > 0:\n    print("YES")\nelse:\n    print("NO")`,
       sampleYes: 'num1=6, num2=1',
       sampleNo: 'num1=-3, num2=8',
@@ -110,13 +108,13 @@ function getGrade9ExamData() {
   ];
 
   // ====================================================
-  // שאלה 2: לולאות for ו-while (5 מתוך 8 סעיפים – 3.6 נק' לסעיף, סה"כ 18 נק')
+  // שאלה 2: לולאות for ו-while (ענו על 6 מתוך 8 סעיפים – 3 נק' לסעיף, סה"כ 18 נק')
   // ====================================================
   const q2Items = [
     {
       id: 'g9_q2_1',
       label: 'סעיף 1',
-      points: 3.6,
+      points: 3,
       code: `for i in range(4):\n    print(i, end=" ")`,
       options: ['1 2 3 4', '0 1 2 3', '0 1 2 3 4', '1 2 3'],
       expectedOutput: '0 1 2 3',
@@ -125,7 +123,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_2',
       label: 'סעיף 2',
-      points: 3.6,
+      points: 3,
       code: `for i in range(2, 6):\n    print(i * 2, end=" ")`,
       options: ['4 6 8 10 12', '2 4 6 8 10', '4 6 8 10', '2 3 4 5'],
       expectedOutput: '4 6 8 10',
@@ -134,7 +132,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_3',
       label: 'סעיף 3',
-      points: 3.6,
+      points: 3,
       code: `x = 1\nwhile x <= 4:\n    print(x, end=" ")\n    x = x + 1`,
       options: ['1 2 3', '1 2 3 4', '2 3 4 5', '0 1 2 3 4'],
       expectedOutput: '1 2 3 4',
@@ -143,7 +141,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_4',
       label: 'סעיף 4',
-      points: 3.6,
+      points: 3,
       code: `for i in range(1, 10, 3):\n    print(i, end=" ")`,
       options: ['1 4 7 10', '1 3 6 9', '1 4 7', '3 6 9'],
       expectedOutput: '1 4 7',
@@ -152,7 +150,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_5',
       label: 'סעיף 5',
-      points: 3.6,
+      points: 3,
       code: `for i in range(10, 2, -2):\n    print(i, end=" ")`,
       options: ['10 8 6 4 2', '10 8 6 4', '8 6 4 2', '10 9 8 7 6 5 4 3'],
       expectedOutput: '10 8 6 4',
@@ -161,7 +159,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_6',
       label: 'סעיף 6',
-      points: 3.6,
+      points: 3,
       code: `total = 0\nfor i in range(1, 6, 2):\n    total = total + i\nprint(total)`,
       options: ['9', '15', '6', '12'],
       expectedOutput: '9',
@@ -170,7 +168,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_7',
       label: 'סעיף 7',
-      points: 3.6,
+      points: 3,
       code: `n = 15\nwhile n > 3:\n    print(n, end=" ")\n    n = n - 4`,
       options: ['15 11 7 3', '11 7 3', '15 11 7', '15 12 9 6'],
       expectedOutput: '15 11 7',
@@ -179,7 +177,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q2_8',
       label: 'סעיף 8',
-      points: 3.6,
+      points: 3,
       code: `count = 0\nnum = 2\nwhile num < 20:\n    num = num * 2\n    count = count + 1\nprint(count, num)`,
       options: ['3 16', '4 32', '4 16', '5 32'],
       expectedOutput: '4 32',
@@ -188,13 +186,13 @@ function getGrade9ExamData() {
   ];
 
   // ====================================================
-  // שאלה 3: מחרוזות ופעולות על טקסט (5 מתוך 8 סעיפים – 3.6 נק' לסעיף, סה"כ 18 נק')
+  // שאלה 3: מחרוזות ופעולות על טקסט (ענו על 6 מתוך 8 סעיפים – 3 נק' לסעיף, סה"כ 18 נק')
   // ====================================================
   const q3Items = [
     {
       id: 'g9_q3_1',
       label: 'סעיף 1',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[0] + s2[3]\nprint(res)`,
       options: ['"PG"', '"YR"', '"PO"', '"YG"'],
       expectedOutput: '"PG"',
@@ -203,7 +201,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_2',
       label: 'סעיף 2',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[2] + s2[0] + s1[5]\nprint(res)`,
       options: ['"YPN"', '"TPN"', '"TRO"', '"HPO"'],
       expectedOutput: '"TPN"',
@@ -212,7 +210,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_3',
       label: 'סעיף 3',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[-1] + s2[-2]\nprint(res)`,
       options: ['"NM"', '"OA"', '"NA"', '"OM"'],
       expectedOutput: '"NA"',
@@ -221,7 +219,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_4',
       label: 'סעיף 4',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[1:4]\nprint(res)`,
       options: ['"YTHO"', '"PYTH"', '"YTH"', '"THO"'],
       expectedOutput: '"YTH"',
@@ -230,7 +228,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_5',
       label: 'סעיף 5',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[:2] + s2[4:]\nprint(res)`,
       options: ['"PYRAM"', '"PYGRAM"', '"PYTRAM"', '"PGRAM"'],
       expectedOutput: '"PYRAM"',
@@ -239,7 +237,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_6',
       label: 'סעיף 6',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s2[1:5:2] + s1[0]\nprint(res)`,
       options: ['"RGP"', '"ROP"', '"PGR"', '"OGP"'],
       expectedOutput: '"RGP"',
@@ -248,7 +246,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_7',
       label: 'סעיף 7',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s1[::-1][:3]\nprint(res)`,
       options: ['"PYT"', '"NOH"', '"HON"', '"NOHT"'],
       expectedOutput: '"NOH"',
@@ -257,7 +255,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q3_8',
       label: 'סעיף 8',
-      points: 3.6,
+      points: 3,
       code: `s1 = "PYTHON"\ns2 = "PROGRAM"\nres = s2[len(s1) - 2] + s1[len(s2) - 4]\nprint(res)`,
       options: ['"AO"', '"RH"', '"AH"', '"GO"'],
       expectedOutput: '"RH"',
@@ -266,13 +264,13 @@ function getGrade9ExamData() {
   ];
 
   // ====================================================
-  // שאלה 4: רשימות ופעולות בסיסיות (5 מתוך 8 סעיפים – 3.6 נק' לסעיף, סה"כ 18 נק')
+  // שאלה 4: רשימות ופעולות בסיסיות (ענו על 6 מתוך 8 סעיפים – 3 נק' לסעיף, סה"כ 18 נק')
   // ====================================================
   const q4Items = [
     {
       id: 'g9_q4_1',
       label: 'סעיף 1',
-      points: 3.6,
+      points: 3,
       code: `nums = [10, 20, 30, 40]\nprint(nums[1] + nums[3])`,
       options: ['40', '50', '60', '70'],
       expectedOutput: '60',
@@ -281,7 +279,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_2',
       label: 'סעיף 2',
-      points: 3.6,
+      points: 3,
       code: `nums = [5, 12, 8, 3]\nnums.append(10)\nprint(len(nums))`,
       options: ['4', '5', '10', '38'],
       expectedOutput: '5',
@@ -290,7 +288,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_3',
       label: 'סעיף 3',
-      points: 3.6,
+      points: 3,
       code: `nums = [4, 7, 2, 9]\nnums[1] = nums[0] * 3\nprint(nums)`,
       options: ['[12, 7, 2, 9]', '[4, 21, 2, 9]', '[4, 12, 2, 9]', '[4, 7, 12, 9]'],
       expectedOutput: '[4, 12, 2, 9]',
@@ -299,7 +297,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_4',
       label: 'סעיף 4',
-      points: 3.6,
+      points: 3,
       code: `a = [1, 2]\nb = [3, 4]\nc = a + b\nprint(c[2])`,
       options: ['2', '3', '4', '[3, 4]'],
       expectedOutput: '3',
@@ -308,7 +306,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_5',
       label: 'סעיף 5',
-      points: 3.6,
+      points: 3,
       code: `nums = [10, 20, 30, 40]\nnums.insert(1, 15)\nnums.pop()\nprint(nums)`,
       options: ['[15, 20, 30, 40]', '[10, 15, 20, 30]', '[10, 20, 15, 30]', '[10, 15, 30, 40]'],
       expectedOutput: '[10, 15, 20, 30]',
@@ -317,7 +315,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_6',
       label: 'סעיף 6',
-      points: 3.6,
+      points: 3,
       code: `nums = [6, 2, 8, 4]\nnew_list = [nums[0] + nums[-1], max(nums)]\nprint(new_list)`,
       options: ['[10, 8]', '[8, 8]', '[10, 4]', '[14, 8]'],
       expectedOutput: '[10, 8]',
@@ -326,7 +324,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_7',
       label: 'סעיף 7',
-      points: 3.6,
+      points: 3,
       code: `nums = [15, 5, 25, 10]\nnums.remove(5)\nres = sum(nums) // len(nums)\nprint(res)`,
       options: ['13', '16', '17', '50'],
       expectedOutput: '16',
@@ -335,7 +333,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q4_8',
       label: 'סעיף 8',
-      points: 3.6,
+      points: 3,
       code: `nums = [3, 6, 9, 12, 15]\npart = nums[1:4]\npart[1] = part[0] + part[2]\nprint(part)`,
       options: ['[6, 18, 12]', '[6, 9, 12]', '[3, 18, 12]', '[6, 15, 12]'],
       expectedOutput: '[6, 18, 12]',
@@ -344,13 +342,13 @@ function getGrade9ExamData() {
   ];
 
   // ====================================================
-  // שאלה 5: הבנת קוד משולב (2 מתוך 3 סעיפים – 4.5 נק' לסעיף, סה"כ 9 נק')
+  // שאלה 5: הבנת קוד משולב (ענו על כל 3 הסעיפים – 3 נק' לסעיף, סה"כ 9 נק')
   // ====================================================
   const q5Items = [
     {
       id: 'g9_q5_1',
       label: 'סעיף 5.1',
-      points: 4.5,
+      points: 3,
       code: `words = ["apple", "banana", "avocado", "kiwi", "apricot"]\nresult = []\nfor w in words:\n    if w[0] == "a" and len(w) > 5:\n        result.append(w)\nprint(result)`,
       questionText: 'מה מבצע קטע הקוד שלעיל?',
       options: [
@@ -365,7 +363,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q5_2',
       label: 'סעיף 5.2',
-      points: 4.5,
+      points: 3,
       code: `text = "Hello2026World9"\ndigits = []\ni = 0\nwhile i < len(text):\n    if text[i] >= "0" and text[i] <= "9":\n        digits.append(int(text[i]))\n    i = i + 1\nprint(sum(digits))`,
       questionText: 'מה מבצע קטע הקוד שלעיל?',
       options: [
@@ -380,7 +378,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q5_3',
       label: 'סעיף 5.3',
-      points: 4.5,
+      points: 3,
       code: `grades = [85, 92, 48, 100, 55, 76]\nspecial = []\nfor g in grades:\n    if (g >= 90 or g < 60) and g % 2 == 0:\n        special.append(g)\nprint(len(special))`,
       questionText: 'מה מבצע קטע הקוד שלעיל?',
       options: [
@@ -395,13 +393,13 @@ function getGrade9ExamData() {
   ];
 
   // ====================================================
-  // שאלה 6: איתור שגיאות בקוד (2 מתוך 3 סעיפים – 4.5 נק' לסעיף, סה"כ 9 נק')
+  // שאלה 6: איתור שגיאות בקוד (ענו על כל 3 הסעיפים – 3 נק' לסעיף, סה"כ 9 נק')
   // ====================================================
   const q6Items = [
     {
       id: 'g9_q6_1',
       label: 'סעיף 6.1',
-      points: 4.5,
+      points: 3,
       description: 'מטרת הקוד: לספור ולהדפיס כמה מספרים ברשימה הם דו-ספרתיים (בין 10 ל-99 כולל).',
       code: `numbers = [5, 12, 104, 45, 99, 8]\ncount = 0\nfor num in numbers:\n    if num >= 10 or num <= 99:\n        count = count + 1\nprint(count)`,
       questionText: 'מהי הטעות בקוד?',
@@ -417,7 +415,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q6_2',
       label: 'סעיף 6.2',
-      points: 4.5,
+      points: 3,
       description: 'מטרת הקוד: לבנות מחרוזת חדשה המכילה רק את התווים של המחרוזת המקורית שאינם רווח (" ").',
       code: `sentence = "I love Python"\nclean = ""\ni = 0\nwhile i < len(sentence):\n    if sentence[i] != " ":\n        clean = clean + sentence[i]\nprint(clean)`,
       questionText: 'מהי הטעות בקוד?',
@@ -433,7 +431,7 @@ function getGrade9ExamData() {
     {
       id: 'g9_q6_3',
       label: 'סעיף 6.3',
-      points: 4.5,
+      points: 3,
       description: 'מטרת הקוד: להוסיף לרשימה res את כל המילים שמסתיימות באות "s" ואורכן לפחות 4 תווים.',
       code: `items = ["dogs", "cat", "books", "bus", "pens"]\nres = []\nfor item in items:\n    if item[0] == "s" and len(item) > 4:\n        res.append(item)\nprint(res)`,
       questionText: 'מהי הטעות בקוד?',
@@ -449,17 +447,17 @@ function getGrade9ExamData() {
   ];
 
   const questions = [
-    // שאלה 1: 5 מתוך 8 סעיפים
+    // שאלה 1: 6 מתוך 8 סעיפים – 3 נק' לסעיף = 18 נק'
     {
       section_id: 'sec_1_4',
       order_index: 1,
       question_type: 'input_pair_yes_no',
-      title: 'שאלה 1: תנאים וביטויים בוליאניים (בחירה: ענו על 5 מתוך 8 סעיפים – 3.6 נק\' לסעיף, סה"כ 18 נק\')',
-      prompt: 'לפניכם טבלה שבכל שורה בה מופיע קטע קוד עם תנאי. אם התנאי מתקיים יודפס YES ואם לא יודפס NO.\nענו על 5 מתוך 8 הסעיפים (שני שליש מעוגל כלפי מטה): רשמו דוגמה למספרים שלמים עבור num1 ו-num2 שיגרמו להדפסת YES, ודוגמה למספרים שלמים שיגרמו להדפסת NO.',
+      title: 'שאלה 1: תנאים וביטויים בוליאניים (ענו על 6 מתוך 8 סעיפים – 3 נק\' לסעיף, סה"כ 18 נק\')',
+      prompt: 'לפניכם טבלה שבכל שורה בה מופיע קטע קוד עם תנאי. אם התנאי מתקיים יודפס YES ואם לא יודפס NO.\nענו על 6 מתוך 8 הסעיפים (3 נק\' לכל סעיף): רשמו דוגמה למספרים שלמים עבור num1 ו-num2 שיגרמו להדפסת YES, ודוגמה למספרים שלמים שיגרמו להדפסת NO.',
       code_snippet: '',
       points: 18,
       student_config: {
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q1Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -472,7 +470,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q1Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -485,18 +483,18 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 2: 5 מתוך 8 סעיפים
+    // שאלה 2: 6 מתוך 8 סעיפים – 3 נק' לסעיף = 18 נק'
     {
       section_id: 'sec_1_4',
       order_index: 2,
       question_type: 'io_table',
-      title: 'שאלה 2: לולאות for ו-while (בחירה: ענו על 5 מתוך 8 סעיפים – 3.6 נק\' לסעיף, סה"כ 18 נק\')',
-      prompt: 'לפניכם 8 קטעי קוד הכוללים לולאות. ענו על 5 מתוך 8 הסעיפים (שני שליש מעוגל כלפי מטה) ובחרו את התשובה הנכונה המתארת את הפלט המדויק שיודפס למסך.',
+      title: 'שאלה 2: לולאות for ו-while (ענו על 6 מתוך 8 סעיפים – 3 נק\' לסעיף, סה"כ 18 נק\')',
+      prompt: 'לפניכם 8 קטעי קוד הכוללים לולאות. ענו על 6 מתוך 8 הסעיפים (3 נק\' לכל סעיף) ובחרו את התשובה הנכונה מתוך 4 האפשרויות המתארת את הפלט המדויק שיודפס למסך.',
       code_snippet: '',
       points: 18,
       student_config: {
         mode: 'io_table',
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q2Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -508,7 +506,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q2Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -520,18 +518,18 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 3: 5 מתוך 8 סעיפים
+    // שאלה 3: 6 מתוך 8 סעיפים – 3 נק' לסעיף = 18 נק'
     {
       section_id: 'sec_1_4',
       order_index: 3,
       question_type: 'io_table',
-      title: 'שאלה 3: מחרוזות ופעולות על טקסט (בחירה: ענו על 5 מתוך 8 סעיפים – 3.6 נק\' לסעיף, סה"כ 18 נק\')',
-      prompt: 'נתונות שתי המחרוזות: s1 = "PYTHON", s2 = "PROGRAM".\nלפניכם טבלה שבה בכל שורה מוגדרת מחרוזת חדשה res. ענו על 5 מתוך 8 הסעיפים (שני שליש מעוגל כלפי מטה) ובחרו את הערך המדויק של res.',
+      title: 'שאלה 3: מחרוזות ופעולות על טקסט (ענו על 6 מתוך 8 סעיפים – 3 נק\' לסעיף, סה"כ 18 נק\')',
+      prompt: 'נתונות שתי המחרוזות: s1 = "PYTHON", s2 = "PROGRAM".\nלפניכם טבלה שבה בכל שורה מוגדרת מחרוזת חדשה res. ענו על 6 מתוך 8 הסעיפים (3 נק\' לכל סעיף) ובחרו את הערך המדויק של res מתוך 4 האפשרויות.',
       code_snippet: `s1 = "PYTHON"\ns2 = "PROGRAM"`,
       points: 18,
       student_config: {
         mode: 'io_table',
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q3Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -543,7 +541,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q3Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -555,18 +553,18 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 4: 5 מתוך 8 סעיפים
+    // שאלה 4: 6 מתוך 8 סעיפים – 3 נק' לסעיף = 18 נק'
     {
       section_id: 'sec_1_4',
       order_index: 4,
       question_type: 'io_table',
-      title: 'שאלה 4: רשימות ופעולות בסיסיות (בחירה: ענו על 5 מתוך 8 סעיפים – 3.6 נק\' לסעיף, סה"כ 18 נק\')',
-      prompt: 'לפניכם 8 קטעי קוד המבצעים פעולות בסיסיות ואריתמטיות על רשימות (ללא לולאות). ענו על 5 מתוך 8 הסעיפים (שני שליש מעוגל כלפי מטה) ובחרו את התשובה הנכונה שתודפס.',
+      title: 'שאלה 4: רשימות ופעולות בסיסיות (ענו על 6 מתוך 8 סעיפים – 3 נק\' לסעיף, סה"כ 18 נק\')',
+      prompt: 'לפניכם 8 קטעי קוד המבצעים פעולות בסיסיות ואריתמטיות על רשימות (ללא לולאות). ענו על 6 מתוך 8 הסעיפים (3 נק\' לכל סעיף) ובחרו את התשובה הנכונה שתודפס מתוך 4 האפשרויות.',
       code_snippet: '',
       points: 18,
       student_config: {
         mode: 'io_table',
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q4Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -578,7 +576,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 5,
+        maxBestItems: 6,
         items: q4Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -590,17 +588,17 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 5: 2 מתוך 3 סעיפים (4.5 נק' לסעיף = 9 נק')
+    // שאלה 5: כל 3 הסעיפים – 3 נק' לסעיף = 9 נק'
     {
       section_id: 'sec_5_6',
       order_index: 5,
       question_type: 'multiple_choice',
-      title: 'שאלה 5: הבנת קוד משולב (בחירה: ענו על 2 מתוך 3 סעיפים – 4.5 נק\' לסעיף, סה"כ 9 נק\')',
-      prompt: 'לפניכם 3 קטעי קוד מלאים המשלבים לולאות, מחרוזות, תנאים מורכבים ורשימות. ענו על 2 מתוך 3 הסעיפים (שני שליש) ובחרו את התשובה הנכונה המתארת מה מבצע הקוד.',
+      title: 'שאלה 5: הבנת קוד משולב (ענו על כל 3 הסעיפים – 3 נק\' לסעיף, סה"כ 9 נק\')',
+      prompt: 'לפניכם 3 קטעי קוד מלאים המשלבים לולאות, מחרוזות, תנאים מורכבים ורשימות. ענו על כל 3 הסעיפים (3 נק\' לכל סעיף) ובחרו את התשובה הנכונה מתוך 4 האפשרויות.',
       code_snippet: '',
       points: 9,
       student_config: {
-        maxBestItems: 2,
+        maxBestItems: 3,
         items: q5Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -611,7 +609,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 2,
+        maxBestItems: 3,
         items: q5Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -621,17 +619,17 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 6: 2 מתוך 3 סעיפים (4.5 נק' לסעיף = 9 נק')
+    // שאלה 6: כל 3 הסעיפים – 3 נק' לסעיף = 9 נק'
     {
       section_id: 'sec_5_6',
       order_index: 6,
       question_type: 'multiple_choice',
-      title: 'שאלה 6: איתור שגיאות בקוד (בחירה: ענו על 2 מתוך 3 סעיפים – 4.5 נק\' לסעיף, סה"כ 9 נק\')',
-      prompt: 'לפניכם 3 קטעי קוד. מעל כל קטע קוד רשומה המטרה שאותה הקוד אמור לבצע, אך בקוד קיימת טעות לוגית או תחבירית. ענו על 2 מתוך 3 הסעיפים (שני שליש) ובחרו את התשובה המתארת את הטעות בקוד.',
+      title: 'שאלה 6: איתור שגיאות בקוד (ענו על כל 3 הסעיפים – 3 נק\' לסעיף, סה"כ 9 נק\')',
+      prompt: 'לפניכם 3 קטעי קוד. מעל כל קטע קוד רשומה המטרה שאותה הקוד אמור לבצע, אך בקוד קיימת טעות לוגית או תחבירית. ענו על כל 3 הסעיפים (3 נק\' לכל סעיף) ובחרו את התשובה המתארת את הטעות בקוד מתוך 4 האפשרויות.',
       code_snippet: '',
       points: 9,
       student_config: {
-        maxBestItems: 2,
+        maxBestItems: 3,
         items: q6Items.map((it) => ({
           id: it.id,
           label: it.label,
@@ -643,7 +641,7 @@ function getGrade9ExamData() {
         }))
       },
       grading_config: {
-        maxBestItems: 2,
+        maxBestItems: 3,
         items: q6Items.map((it) => ({
           id: it.id,
           points: it.points,
@@ -653,13 +651,13 @@ function getGrade9ExamData() {
       }
     },
 
-    // שאלה 7: שאלת חובה – 10 נק'
+    // שאלה 7: השלמת קוד משולב על התיבה עצמה (4 אפשרויות בכל תיבה – 10 נק')
     {
       section_id: 'sec_7',
       order_index: 7,
       question_type: 'code_completion',
       title: 'שאלה 7: השלמת קוד משולב (שאלת חובה – 10 נק\')',
-      prompt: 'התוכנית הבאה קולטת שמות של 6 תלמידים ומכניסה אותם לרשימה. לאחר מכן, התוכנית עוברת על הרשימה ומוסיפה לרשימה חדשה בשם selected רק את השמות שמתחילים באות "A" וגם אורכם זוגי. לבסוף התוכנית מדפיסה את רשימת השמות שנבחרו ואת כמותם.\nהשלימו את 6 המקומות החסרים בקוד (בכל מקום חסר יש לכתוב מילה אחת בלבד או אופרטור בודד).',
+      prompt: 'התוכנית הבאה קולטת שמות של 6 תלמידים ומכניסה אותם לרשימה. לאחר מכן, התוכנית עוברת על הרשימה ומוסיפה לרשימה חדשה בשם selected רק את השמות שמתחילים באות "A" וגם אורכם זוגי. לבסוף התוכנית מדפיסה את רשימת השמות שנבחרו ואת כמותם.\nהקליקו על כל אחת מ-6 תיבות ההשלמה המשובצות בתוך הקוד ובחרו את ההשלמה הנכונה מתוך 4 האפשרויות.',
       code_snippet: '',
       points: 10,
       student_config: {
@@ -708,14 +706,14 @@ function getGrade9ExamData() {
             id: 'b5',
             number: 5,
             label: 'השלמה 5',
-            points: 1.66,
+            points: 1.67,
             options: ['==', '!=', '=', '//']
           },
           {
             id: 'b6',
             number: 6,
             label: 'השלמה 6',
-            points: 1.66,
+            points: 1.67,
             options: ['len', 'count', 'sum', 'max']
           }
         ]
@@ -753,14 +751,14 @@ function getGrade9ExamData() {
           {
             id: 'b5',
             number: 5,
-            points: 1.66,
+            points: 1.67,
             acceptedAnswers: ['=='],
             explanation: 'בדיקת אורך זוגי נעשית על ידי בדיקה ששארית החלוקה ב-2 שווה ל-0: len(s) % 2 == 0.'
           },
           {
             id: 'b6',
             number: 6,
-            points: 1.66,
+            points: 1.67,
             acceptedAnswers: ['len'],
             explanation: 'כדי להדפיס את כמות השמות שנבחרו ברשימה selected משתמשים בפונקציה len(selected).'
           }
@@ -770,8 +768,8 @@ function getGrade9ExamData() {
   ];
 
   return {
-    title: "מבחן מסכם בשפת Python – כיתה ט'",
-    description: 'מבחן מסכם מלא בפייתון לכיתה ט\' (כולל בחירה של שני שליש מהסעיפים בשאלות 1–6: 5 מתוך 8 בשאלות 1–4, ו-2 מתוך 3 בשאלות 5–6, ושאלת חובה 7) – 100 נקודות.',
+    title: 'פייתון ט מתוקן',
+    description: 'מבחן מסכם בשפת Python לכיתה ט\' (שאלות 1–4: בחירה של 6 מתוך 8 סעיפים, שאלות 5–6: כל 3 הסעיפים, משקל זהה של 3 נק\' לכל סעיף, ושאלה 7: השלמת קוד מתוך 4 אפשרויות על התיבה עצמה) – 100 נקודות.',
     duration_minutes: 45,
     max_violations: 1,
     sections,
