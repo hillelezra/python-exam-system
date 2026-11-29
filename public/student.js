@@ -70,7 +70,6 @@
 
   const examActiveHud = document.getElementById('exam-active-hud');
   const headerExamBadge = document.getElementById('header-exam-badge');
-  const headerTeacherLink = document.getElementById('header-teacher-link');
   const hudStudentName = document.getElementById('hud-student-name');
   const hudSaveIndicator = document.getElementById('hud-save-indicator');
   const hudTimer = document.getElementById('hud-timer');
@@ -105,10 +104,8 @@
 
     if (viewName === 'exam') {
       examActiveHud.classList.remove('hidden');
-      headerTeacherLink.classList.add('hidden');
     } else {
       examActiveHud.classList.add('hidden');
-      headerTeacherLink.classList.remove('hidden');
     }
   }
 
