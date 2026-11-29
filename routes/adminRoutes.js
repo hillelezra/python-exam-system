@@ -1,0 +1,620 @@
+const express = require('express');
+const { db } = require('../db/database');
+const { checkPythonStatus, runPythonCode } = require('../utils/pythonRunner');
+const { gradeExamAttempt } = require('../utils/grader');
+
+const router = express.Router();
+
+function getAdminPassword() {
+  return process.env.ADMIN_PASSWORD || 'admin123';
+}
+
+router.post('/login', (req, res) => {
+  const password = String(req.body.password || '');
+  if (password !== getAdminPassword()) {
+    return res.status(401).json({ error: 'סיסמת מרצה שגויה.' });
+  }
+  res.json({ ok: true, message: 'התחברת בהצלחה.' });
+});
+
+router.use((req, res, next) => {
+  const provided = req.headers['x-admin-password'] || req.query.adminPassword;
+  if (!provided || provided !== getAdminPassword()) {
+    return res.status(401).json({ error: 'גישה נדחתה: נדרשת סיסמת מרצה.' });
+  }
+  next();
+});
+
+router.get('/system-status', async (req, res) => {
+  const force = req.query.refresh === '1';
+  const pythonStatus = await checkPythonStatus(force);
+  const examsCount = db.prepare('SELECT COUNT(*) as c FROM exams').get().c;
+  const attemptsCount = db.prepare('SELECT COUNT(*) as c FROM attempts').get().c;
+
+  res.json({
+    python: pythonStatus,
+    counts: {
+      exams: examsCount,
+      attempts: attemptsCount
+    }
+  });
+});
+
+router.post('/test-python', async (req, res) => {
+  const code = String(req.body.code || '');
+  const stdin = String(req.body.stdin || '');
+  const result = await runPythonCode(code, stdin);
+  res.json(result);
+});
+
+/**
+ * Helper to auto-expire any active attempts for an exam whose timer has elapsed,
+ * and return the formatted attempts list for that exam.
+ */
+async function getFormattedAttemptsForExam(examId) {
+  const now = Date.now();
+  const rawAttempts = db
+    .prepare('SELECT * FROM attempts WHERE exam_id = ? ORDER BY id DESC')
+    .all(examId);
+
+  let questionsCache = null;
+
+  for (const att of rawAttempts) {
+    if (att.status === 'active' && now >= att.expires_at) {
+      if (!questionsCache) {
+        questionsCache = db
+          .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+          .all(examId);
+      }
+      const savedAnswers = JSON.parse(att.answers_json || '{}');
+      const gradeResult = await gradeExamAttempt(questionsCache, savedAnswers, att.manual_score_adjust || 0);
+
+      db.prepare(`
+        UPDATE attempts
+        SET status = 'expired',
+            submitted_at = ?,
+            grading_details_json = ?,
+            section_scores_json = ?,
+            auto_score = ?,
+            total_score = ?,
+            needs_manual_review = ?
+        WHERE id = ?
+      `).run(
+        now,
+        JSON.stringify(gradeResult.questionDetails),
+        JSON.stringify(gradeResult.sectionScores),
+        gradeResult.autoScore,
+        gradeResult.totalScore,
+        gradeResult.needsManualReview ? 1 : 0,
+        att.id
+      );
+    }
+  }
+
+  return db
+    .prepare('SELECT * FROM attempts WHERE exam_id = ? ORDER BY id DESC')
+    .all(examId)
+    .map((a) => ({
+      id: a.id,
+      exam_id: a.exam_id,
+      student_name: a.student_name,
+      student_id_number: a.student_id_number,
+      status: a.status,
+      started_at: a.started_at,
+      expires_at: a.expires_at,
+      submitted_at: a.submitted_at,
+      remainingSeconds: a.status === 'active' ? Math.max(0, Math.floor((a.expires_at - now) / 1000)) : 0,
+      violations_count: a.violations_count,
+      disqualification_reason: a.disqualification_reason,
+      auto_score: a.auto_score,
+      total_score: a.total_score,
+      section_scores: JSON.parse(a.section_scores_json || '{}')
+    }));
+}
+
+// =========================================================
+// EXAM REPOSITORY CRUD & PER-EXAM SUBMISSIONS
+// =========================================================
+
+/**
+ * GET /api/admin/exams
+ * Lists all exams in the repository with question counts and student submission stats.
+ */
+router.get('/exams', (req, res) => {
+  const exams = db.prepare('SELECT * FROM exams ORDER BY id DESC').all();
+  const result = exams.map((e) => {
+    const qSummary = db
+      .prepare('SELECT COUNT(*) as count, COALESCE(SUM(points), 0) as totalPoints FROM questions WHERE exam_id = ?')
+      .get(e.id);
+    const aSummary = db
+      .prepare(`
+        SELECT
+          COUNT(*) as total,
+          SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_count,
+          SUM(CASE WHEN status IN ('submitted', 'expired') THEN 1 ELSE 0 END) as completed_count,
+          SUM(CASE WHEN status = 'disqualified' THEN 1 ELSE 0 END) as disqualified_count,
+          ROUND(AVG(CASE WHEN status IN ('submitted', 'expired') THEN total_score ELSE NULL END), 1) as avg_score
+        FROM attempts
+        WHERE exam_id = ?
+      `)
+      .get(e.id);
+
+    return {
+      ...e,
+      is_open: Boolean(e.is_open),
+      sections: JSON.parse(e.sections_json || '[]'),
+      questionCount: qSummary.count,
+      totalPoints: qSummary.totalPoints,
+      stats: {
+        total: aSummary.total || 0,
+        active: aSummary.active_count || 0,
+        completed: aSummary.completed_count || 0,
+        disqualified: aSummary.disqualified_count || 0,
+        avgScore: aSummary.avg_score
+      }
+    };
+  });
+  res.json({ exams: result });
+});
+
+/**
+ * GET /api/admin/exams/:id
+ * Returns full Exam Page details: exam metadata, questions, and all student attempts for this exam.
+ */
+router.get('/exams/:id', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+    if (!exam) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+
+    const questions = db
+      .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+      .all(examId)
+      .map((q) => ({
+        ...q,
+        student_config: JSON.parse(q.student_config_json || '{}'),
+        grading_config: JSON.parse(q.grading_config_json || '{}')
+      }));
+
+    const attempts = await getFormattedAttemptsForExam(examId);
+
+    res.json({
+      exam: {
+        ...exam,
+        is_open: Boolean(exam.is_open),
+        sections: JSON.parse(exam.sections_json || '[]'),
+        questions,
+        attempts
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בטעינת דף המבחן: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/attempts
+ * Live polling endpoint for the attempts list saved on an exam page.
+ */
+router.get('/exams/:id/attempts', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+    if (!exam) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+    const attempts = await getFormattedAttemptsForExam(examId);
+    res.json({
+      examId,
+      sections: JSON.parse(exam.sections_json || '[]'),
+      attempts
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בטעינת רשימת הנבחנים: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/export-csv
+ * Exports all student submissions for this exam to an Excel-compatible UTF-8 BOM CSV file.
+ */
+router.get('/exams/:id/export-csv', (req, res) => {
+  const examId = parseInt(req.params.id, 10);
+  const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+  if (!exam) {
+    return res.status(404).json({ error: 'המבחן לא נמצא.' });
+  }
+
+  const sections = JSON.parse(exam.sections_json || '[]');
+  const attempts = db
+    .prepare('SELECT * FROM attempts WHERE exam_id = ? ORDER BY id DESC')
+    .all(examId);
+
+  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+  const statusLabels = {
+    active: 'פעיל כעת',
+    submitted: 'הוגש',
+    disqualified: 'נפסל (יצא ממסך)',
+    expired: 'הוגש (תום זמן)'
+  };
+
+  const headers = [
+    'שם התלמיד/ה',
+    'תעודת זהות',
+    'סטטוס',
+    'מספר חריגות',
+    'סיבת פסילה',
+    ...sections.map((sec) => `${sec.title} (מתוך ${sec.maxPoints})`),
+    'ציון סופי',
+    'מועד התחלה',
+    'מועד הגשה'
+  ];
+
+  const rows = [headers.map(escapeCsv).join(',')];
+
+  for (const a of attempts) {
+    const secScores = JSON.parse(a.section_scores_json || '{}');
+    const secCols = sections.map((sec) => {
+      const sObj = secScores[sec.id];
+      return sObj ? sObj.score : 0;
+    });
+
+    const startedStr = a.started_at ? new Date(a.started_at).toLocaleString('he-IL') : '';
+    const submittedStr = a.submitted_at ? new Date(a.submitted_at).toLocaleString('he-IL') : '';
+
+    const row = [
+      a.student_name,
+      a.student_id_number,
+      statusLabels[a.status] || a.status,
+      a.violations_count,
+      a.disqualification_reason || '',
+      ...secCols,
+      a.total_score,
+      startedStr,
+      submittedStr
+    ];
+    rows.push(row.map(escapeCsv).join(','));
+  }
+
+  const csvContent = '\uFEFF' + rows.join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="exam-${examId}-results.csv"`);
+  res.send(csvContent);
+});
+
+/**
+ * GET /api/admin/exams/:id/export
+ */
+router.get('/exams/:id/export', (req, res) => {
+  const examId = parseInt(req.params.id, 10);
+  const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+  if (!exam) {
+    return res.status(404).json({ error: 'המבחן לא נמצא.' });
+  }
+
+  const questions = db
+    .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+    .all(examId)
+    .map((q) => ({
+      section_id: q.section_id,
+      order_index: q.order_index,
+      question_type: q.question_type,
+      title: q.title,
+      prompt: q.prompt,
+      code_snippet: q.code_snippet,
+      points: q.points,
+      student_config: JSON.parse(q.student_config_json || '{}'),
+      grading_config: JSON.parse(q.grading_config_json || '{}')
+    }));
+
+  const payload = {
+    title: exam.title,
+    description: exam.description,
+    duration_minutes: exam.duration_minutes,
+    max_violations: exam.max_violations,
+    sections: JSON.parse(exam.sections_json || '[]'),
+    questions
+  };
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="exam-${examId}.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
+/**
+ * POST /api/admin/exams/import
+ */
+router.post('/exams/import', (req, res) => {
+  try {
+    const data = req.body;
+    if (!data || !data.title || !Array.isArray(data.questions)) {
+      return res.status(400).json({ error: 'קובץ ה-JSON אינו תקין (חסר title או מערך questions).' });
+    }
+
+    const sections = Array.isArray(data.sections)
+      ? data.sections
+      : [{ id: 'part_a', title: 'חלק א\'', subtitle: '100 נקודות', maxPoints: 100 }];
+
+    const importTx = db.transaction(() => {
+      const info = db
+        .prepare(`
+          INSERT INTO exams (title, description, duration_minutes, max_violations, is_open, sections_json)
+          VALUES (?, ?, ?, ?, 1, ?)
+        `)
+        .run(
+          String(data.title).trim(),
+          String(data.description || '').trim(),
+          Number(data.duration_minutes || 40),
+          Number(data.max_violations || 1),
+          JSON.stringify(sections)
+        );
+      const examId = info.lastInsertRowid;
+
+      const insertQ = db.prepare(`
+        INSERT INTO questions (
+          exam_id, section_id, order_index, question_type, title, prompt,
+          code_snippet, points, student_config_json, grading_config_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      data.questions.forEach((q, idx) => {
+        insertQ.run(
+          examId,
+          q.section_id || (sections[0] && sections[0].id) || 'part_a',
+          q.order_index !== undefined ? q.order_index : idx + 1,
+          q.question_type || 'code_output',
+          q.title || `שאלה ${idx + 1}`,
+          q.prompt || '',
+          q.code_snippet || '',
+          Number(q.points || 0),
+          JSON.stringify(q.student_config || {}),
+          JSON.stringify(q.grading_config || {})
+        );
+      });
+
+      return examId;
+    });
+
+    const newExamId = importTx();
+    res.json({ ok: true, examId: newExamId, message: 'המבחן יובא בהצלחה למאגר!' });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בייבוא המבחן: ' + err.message });
+  }
+});
+
+/**
+ * POST /api/admin/exams
+ */
+router.post('/exams', (req, res) => {
+  const title = String(req.body.title || '').trim();
+  if (!title) {
+    return res.status(400).json({ error: 'יש להזין כותרת למבחן.' });
+  }
+  const description = String(req.body.description || '').trim();
+  const durationMinutes = Number(req.body.duration_minutes || 40);
+  const maxViolations = Number(req.body.max_violations || 1);
+  const sections = Array.isArray(req.body.sections) && req.body.sections.length > 0
+    ? req.body.sections
+    : [
+        { id: 'part_a', title: "חלק א' – רמה נמוכה", subtitle: 'עד 55%', maxPoints: 55 },
+        { id: 'part_b', title: "חלק ב' – רמה בינונית", subtitle: 'עד 70%', maxPoints: 15 },
+        { id: 'part_c', title: "חלק ג' – רמה גבוהה", subtitle: 'עד 90%', maxPoints: 20 },
+        { id: 'part_d', title: "חלק ד' – רמת אתגר", subtitle: 'עד 100%', maxPoints: 10 }
+      ];
+
+  const info = db
+    .prepare(`
+      INSERT INTO exams (title, description, duration_minutes, max_violations, is_open, sections_json)
+      VALUES (?, ?, ?, ?, 1, ?)
+    `)
+    .run(title, description, durationMinutes, maxViolations, JSON.stringify(sections));
+
+  res.json({ ok: true, examId: info.lastInsertRowid });
+});
+
+/**
+ * PUT /api/admin/exams/:id
+ */
+router.put('/exams/:id', (req, res) => {
+  const examId = parseInt(req.params.id, 10);
+  const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId);
+  if (!exam) {
+    return res.status(404).json({ error: 'המבחן לא נמצא.' });
+  }
+
+  const title = String(req.body.title ?? exam.title).trim();
+  const description = String(req.body.description ?? exam.description).trim();
+  const durationMinutes = Number(req.body.duration_minutes ?? exam.duration_minutes);
+  const maxViolations = Number(req.body.max_violations ?? exam.max_violations);
+  const isOpen = req.body.is_open !== undefined ? (req.body.is_open ? 1 : 0) : exam.is_open;
+  const sections = Array.isArray(req.body.sections)
+    ? req.body.sections
+    : JSON.parse(exam.sections_json || '[]');
+
+  db.prepare(`
+    UPDATE exams
+    SET title = ?, description = ?, duration_minutes = ?, max_violations = ?,
+        is_open = ?, sections_json = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `).run(title, description, durationMinutes, maxViolations, isOpen, JSON.stringify(sections), examId);
+
+  res.json({ ok: true });
+});
+
+/**
+ * DELETE /api/admin/exams/:id
+ */
+router.delete('/exams/:id', (req, res) => {
+  const examId = parseInt(req.params.id, 10);
+  db.prepare('DELETE FROM exams WHERE id = ?').run(examId);
+  res.json({ ok: true });
+});
+
+/**
+ * POST /api/admin/exams/:examId/questions
+ */
+router.post('/exams/:examId/questions', (req, res) => {
+  const examId = parseInt(req.params.examId, 10);
+  const q = req.body;
+  if (!q || !q.title || !q.question_type) {
+    return res.status(400).json({ error: 'חסרים פרטי שאלה (כותרת וסוג שאלה).' });
+  }
+
+  const maxOrder = db
+    .prepare('SELECT COALESCE(MAX(order_index), 0) as m FROM questions WHERE exam_id = ?')
+    .get(examId).m;
+
+  const info = db
+    .prepare(`
+      INSERT INTO questions (
+        exam_id, section_id, order_index, question_type, title, prompt,
+        code_snippet, points, student_config_json, grading_config_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      examId,
+      q.section_id || 'part_a',
+      q.order_index !== undefined ? Number(q.order_index) : maxOrder + 1,
+      q.question_type,
+      String(q.title).trim(),
+      String(q.prompt || '').trim(),
+      String(q.code_snippet || ''),
+      Number(q.points || 5),
+      JSON.stringify(q.student_config || {}),
+      JSON.stringify(q.grading_config || {})
+    );
+
+  res.json({ ok: true, questionId: info.lastInsertRowid });
+});
+
+/**
+ * PUT /api/admin/questions/:id
+ */
+router.put('/questions/:id', (req, res) => {
+  const qId = parseInt(req.params.id, 10);
+  const existing = db.prepare('SELECT * FROM questions WHERE id = ?').get(qId);
+  if (!existing) {
+    return res.status(404).json({ error: 'השאלה לא נמצאה.' });
+  }
+
+  const q = req.body;
+  db.prepare(`
+    UPDATE questions
+    SET section_id = ?, order_index = ?, question_type = ?, title = ?,
+        prompt = ?, code_snippet = ?, points = ?,
+        student_config_json = ?, grading_config_json = ?
+    WHERE id = ?
+  `).run(
+    q.section_id ?? existing.section_id,
+    q.order_index !== undefined ? Number(q.order_index) : existing.order_index,
+    q.question_type ?? existing.question_type,
+    String(q.title ?? existing.title).trim(),
+    String(q.prompt ?? existing.prompt).trim(),
+    String(q.code_snippet ?? existing.code_snippet),
+    Number(q.points ?? existing.points),
+    JSON.stringify(q.student_config ?? JSON.parse(existing.student_config_json || '{}')),
+    JSON.stringify(q.grading_config ?? JSON.parse(existing.grading_config_json || '{}')),
+    qId
+  );
+
+  res.json({ ok: true });
+});
+
+/**
+ * DELETE /api/admin/questions/:id
+ */
+router.delete('/questions/:id', (req, res) => {
+  const qId = parseInt(req.params.id, 10);
+  db.prepare('DELETE FROM questions WHERE id = ?').run(qId);
+  res.json({ ok: true });
+});
+
+/**
+ * GET /api/admin/attempts/:id
+ */
+router.get('/attempts/:id', async (req, res) => {
+  const attemptId = parseInt(req.params.id, 10);
+  const attempt = db.prepare('SELECT * FROM attempts WHERE id = ?').get(attemptId);
+  if (!attempt) {
+    return res.status(404).json({ error: 'ניסיון המבחן לא נמצא.' });
+  }
+
+  const questions = db
+    .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+    .all(attempt.exam_id);
+  const answers = JSON.parse(attempt.answers_json || '{}');
+
+  let gradingDetails = JSON.parse(attempt.grading_details_json || '{}');
+  let sectionScores = JSON.parse(attempt.section_scores_json || '{}');
+  if (Object.keys(gradingDetails).length === 0) {
+    const liveGrade = await gradeExamAttempt(questions, answers, attempt.manual_score_adjust || 0);
+    gradingDetails = liveGrade.questionDetails;
+    sectionScores = liveGrade.sectionScores;
+  }
+
+  const violations = db
+    .prepare('SELECT * FROM violations WHERE attempt_id = ? ORDER BY id DESC')
+    .all(attemptId);
+
+  res.json({
+    attempt: {
+      ...attempt,
+      answers,
+      grading_details: gradingDetails,
+      section_scores: sectionScores
+    },
+    violations
+  });
+});
+
+/**
+ * POST /api/admin/attempts/:id/reopen
+ */
+router.post('/attempts/:id/reopen', (req, res) => {
+  const attemptId = parseInt(req.params.id, 10);
+  const attempt = db.prepare('SELECT * FROM attempts WHERE id = ?').get(attemptId);
+  if (!attempt) {
+    return res.status(404).json({ error: 'ניסיון המבחן לא נמצא.' });
+  }
+
+  const now = Date.now();
+  const extraMinutes = Number(req.body.extraMinutes || 0);
+  let newExpiresAt = attempt.expires_at;
+
+  if (newExpiresAt <= now + 60 * 1000) {
+    const addMin = extraMinutes > 0 ? extraMinutes : 15;
+    newExpiresAt = now + addMin * 60 * 1000;
+  } else if (extraMinutes > 0) {
+    newExpiresAt += extraMinutes * 60 * 1000;
+  }
+
+  db.prepare(`
+    UPDATE attempts
+    SET status = 'active',
+        disqualification_reason = '',
+        violations_count = 0,
+        expires_at = ?
+    WHERE id = ?
+  `).run(newExpiresAt, attemptId);
+
+  res.json({
+    ok: true,
+    status: 'active',
+    expires_at: newExpiresAt,
+    message: `המבחן של ${attempt.student_name} נפתח מחדש.`
+  });
+});
+
+/**
+ * DELETE /api/admin/attempts/:id
+ */
+router.delete('/attempts/:id', (req, res) => {
+  const attemptId = parseInt(req.params.id, 10);
+  db.prepare('DELETE FROM attempts WHERE id = ?').run(attemptId);
+  res.json({ ok: true });
+});
+
+module.exports = router;

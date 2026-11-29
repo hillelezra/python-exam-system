@@ -1,0 +1,16 @@
+{
+  "name": "python-exam-system",
+  "version": "1.0.0",
+  "description": "Full-Stack Multi-Class Classroom Python Exam System with RTL support, live proctoring, and server-side Python grading",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node db/seed.js",
+    "test": "node test/verify.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.8.0",
+    "dotenv": "^17.3.1",
+    "express": "^5.1.0"
+  }
+}

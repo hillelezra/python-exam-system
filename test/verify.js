@@ -1,0 +1,280 @@
+const assert = require('assert');
+const http = require('http');
+const app = require('../server');
+const { checkPythonStatus } = require('../utils/pythonRunner');
+const { evaluateWithMinorPenalty } = require('../utils/grader');
+
+function requestJson(baseUrl, method, path, body = null, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(path, baseUrl);
+    const payload = body ? JSON.stringify(body) : null;
+    const reqHeaders = { ...headers };
+    if (payload) {
+      reqHeaders['Content-Type'] = 'application/json';
+      reqHeaders['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = http.request(url, { method, headers: reqHeaders }, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => (raw += chunk.toString('utf8')));
+      res.on('end', () => {
+        let data = raw;
+        try {
+          data = JSON.parse(raw);
+        } catch (_) {}
+        resolve({ status: res.statusCode, data, headers: res.headers });
+      });
+    });
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function runVerification() {
+  console.log('🔍 Starting comprehensive end-to-end verification...');
+
+  // 1. Test 1-point deduction engine for quotes, uppercase/lowercase, newline, and indentation
+  const quotePenalty = evaluateWithMinorPenalty('"P25"', { expectedOutput: 'P25' }, 5);
+  assert.strictEqual(quotePenalty.score, 4, 'Extra quotes should deduct 1 point (4/5)');
+  assert.strictEqual(quotePenalty.status, 'partial');
+
+  const casePenalty = evaluateWithMinorPenalty('true', { expectedOutput: 'True' }, 5);
+  assert.strictEqual(casePenalty.score, 4, 'Lowercase true instead of True should deduct 1 point (4/5)');
+  assert.strictEqual(casePenalty.status, 'partial');
+
+  const newlinePenalty = evaluateWithMinorPenalty('12\n6', { expectedOutput: '126' }, 5);
+  assert.strictEqual(newlinePenalty.score, 4, 'Newline difference should deduct 1 point (4/5)');
+  assert.strictEqual(newlinePenalty.status, 'partial');
+
+  const indentPenalty = evaluateWithMinorPenalty(
+    '  print("Yes")',
+    { expectedOutput: '    print("Yes")', expectedIndent: '    ' },
+    5
+  );
+  assert.strictEqual(indentPenalty.score, 4, 'Indentation mismatch should deduct 1 point (4/5)');
+  assert.strictEqual(indentPenalty.status, 'partial');
+  console.log('✅ 1-point penalty rule (quotes, case, newline, indentation) verified.');
+
+  const pyStatus = await checkPythonStatus();
+  console.log('ℹ️  Python Status:', pyStatus.message);
+
+  const server = app.listen(0);
+  const port = server.address().port;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 2. Verify public exam metadata (direct link without entry code)
+    const pubExamRes = await requestJson(baseUrl, 'GET', '/api/public/exams/1');
+    assert.strictEqual(pubExamRes.status, 200);
+    assert.strictEqual(pubExamRes.data.exam.title, 'מבחן בפייתון – 40 דקות');
+
+    // 3. Start student attempt directly by examId with Name & ID only (NO entry code)
+    const startRes = await requestJson(baseUrl, 'POST', '/api/exams/1/start', {
+      studentName: 'תלמיד בדיקה ישירה',
+      studentIdNumber: '999111222'
+    });
+    assert.strictEqual(startRes.status, 200);
+    assert.strictEqual(startRes.data.status, 'active');
+
+    const rawStudentPayload = JSON.stringify(startRes.data);
+    assert.strictEqual(rawStudentPayload.includes('grading_config'), false);
+    assert.strictEqual(rawStudentPayload.includes('expectedOutput'), false);
+    assert.strictEqual(rawStudentPayload.includes('yth-52edoC'), false);
+    console.log('✅ Direct exam start (no entry code) & zero answer leakage verified.');
+
+    const { attemptId, attemptToken, questions } = startRes.data;
+    const qByOrder = {};
+    for (const q of questions) {
+      qByOrder[q.order_index] = q;
+    }
+
+    // 4. Submit answers with 1 minor case error in Q2.3 ('true' instead of 'True')
+    const answersWithOneMinorMistake = {
+      [qByOrder[1].id]: {
+        items: {
+          q1_1: { yes: ['7', '4'], no: ['3', '4'] },
+          q1_2: { yes: ['2', '1'], no: ['2', '6'] },
+          q1_3: { yes: ['25', '12'], no: ['35', '12'] },
+          q1_4: { yes: ['abba'], no: ['abc'] },
+          q1_5: { yes: ['abca'], no: ['hello'] }
+        }
+      },
+      [qByOrder[2].id]: {
+        items: {
+          q2_1: 'P25',
+          q2_2: 'yth-52edoC',
+          q2_3: 'true',
+          q2_4: "['Hi', 'Bye', 'Ok', 'Py']"
+          // Answered 4 out of 6 rows (2/3 choice), with 1 minor case error in q2_3 (-1 point)
+        }
+      },
+      [qByOrder[3].id]: {
+        items: {
+          q3_1: '126',
+          q3_2: '179',
+          q3_3: 'fdb'
+        }
+      },
+      [qByOrder[4].id]: {
+        checkpoints: {
+          cp_3: '3',
+          cp_6: 'madam not im adam',
+          cp_8: 'True'
+        },
+        explainOptionId: 'opt_pal'
+      },
+      [qByOrder[5].id]: {
+        subQuestions: {
+          q5_a: {
+            lineNumber: '2',
+            selectedFixOptionId: 'fix_a1'
+          },
+          q5_b: {
+            lineNumber: '4',
+            selectedFixOptionId: 'fix_b1'
+          }
+        }
+      },
+      [qByOrder[6].id]: {
+        blanks: {
+          b1: 'msg',
+          b2: 'size',
+          b3: 'lst1',
+          b4: 'size',
+          b5: 'delimiter'
+        }
+      }
+    };
+
+    const submitRes = await requestJson(
+      baseUrl,
+      'POST',
+      `/api/attempts/${attemptId}/submit`,
+      { answers: answersWithOneMinorMistake },
+      { 'x-attempt-token': attemptToken }
+    );
+    assert.strictEqual(submitRes.status, 200);
+    assert.strictEqual(submitRes.data.total_score, 99);
+    assert.strictEqual(Array.isArray(submitRes.data.full_report), true);
+    assert.strictEqual(submitRes.data.full_report.length, 6);
+
+    // 5. Verify the completed attempt is saved in the Exam Page's attempts list in the Teacher Repository
+    const adminHeaders = { 'x-admin-password': process.env.ADMIN_PASSWORD || 'admin123' };
+    const examPageRes = await requestJson(baseUrl, 'GET', '/api/admin/exams/1', null, adminHeaders);
+    assert.strictEqual(examPageRes.status, 200);
+    const savedAttempt = examPageRes.data.exam.attempts.find((a) => a.id === attemptId);
+    assert.ok(savedAttempt, 'Completed attempt must be saved in the exam page attempts list');
+    assert.strictEqual(savedAttempt.total_score, 99);
+    console.log('✅ Exam page attempts list & post-exam full report verified.');
+
+    // 6. Verify the newly added Grade 9 Python Final Exam ("מבחן מסכם בשפת Python – כיתה ט'")
+    const pubListRes = await requestJson(baseUrl, 'GET', '/api/public/exams');
+    const grade9Exam = pubListRes.data.exams.find((e) => e.title.includes("כיתה ט'"));
+    assert.ok(grade9Exam, 'Grade 9 exam from PDF must exist in repository');
+
+    const startG9 = await requestJson(baseUrl, 'POST', `/api/exams/${grade9Exam.id}/start`, {
+      studentName: 'תלמיד כיתה ט',
+      studentIdNumber: '888777666'
+    });
+    assert.strictEqual(startG9.status, 200);
+    assert.strictEqual(startG9.data.questions.length, 7);
+
+    const g9Q = {};
+    for (const q of startG9.data.questions) {
+      g9Q[q.order_index] = q;
+    }
+
+    // Answer ONLY 5 out of 8 items in Q1..Q4, ONLY 2 out of 3 in Q5..Q6, and all 6 blanks in Q7 -> should score 100/100!
+    const g9Answers = {
+      [g9Q[1].id]: {
+        items: {
+          g9_q1_1: { yes: ['10', '5'], no: ['5', '10'] },
+          g9_q1_2: { yes: ['12', '8'], no: ['5', '5'] },
+          g9_q1_3: { yes: ['3', '10'], no: ['3', '6'] },
+          g9_q1_4: { yes: ['10', '4'], no: ['6', '4'] },
+          g9_q1_5: { yes: ['4', '12'], no: ['3', '12'] }
+          // Only 5 out of 8 answered!
+        }
+      },
+      [g9Q[2].id]: {
+        items: {
+          g9_q2_1: '0 1 2 3',
+          g9_q2_2: '4 6 8 10',
+          g9_q2_3: '1 2 3 4',
+          g9_q2_4: '1 4 7',
+          g9_q2_5: '10 8 6 4'
+          // Only 5 out of 8 answered!
+        }
+      },
+      [g9Q[3].id]: {
+        items: {
+          g9_q3_1: '"PG"',
+          g9_q3_2: '"TPN"',
+          g9_q3_3: '"NA"',
+          g9_q3_4: '"YTH"',
+          g9_q3_5: '"PYRAM"'
+          // Only 5 out of 8 answered!
+        }
+      },
+      [g9Q[4].id]: {
+        items: {
+          g9_q4_1: '60',
+          g9_q4_2: '5',
+          g9_q4_3: '[4, 12, 2, 9]',
+          g9_q4_4: '3',
+          g9_q4_5: '[10, 15, 20, 30]'
+          // Only 5 out of 8 answered!
+        }
+      },
+      [g9Q[5].id]: {
+        items: {
+          g9_q5_1: 'b',
+          g9_q5_2: 'c'
+          // Only 2 out of 3 answered!
+        }
+      },
+      [g9Q[6].id]: {
+        items: {
+          g9_q6_1: 'b',
+          g9_q6_2: 'a'
+          // Only 2 out of 3 answered!
+        }
+      },
+      [g9Q[7].id]: {
+        blanks: {
+          b1: 'range',
+          b2: 'append',
+          b3: 'students',
+          b4: 'and',
+          b5: '==',
+          b6: 'len'
+        }
+      }
+    };
+
+    const submitG9 = await requestJson(
+      baseUrl,
+      'POST',
+      `/api/attempts/${startG9.data.attemptId}/submit`,
+      { answers: g9Answers },
+      { 'x-attempt-token': startG9.data.attemptToken }
+    );
+    assert.strictEqual(submitG9.status, 200);
+    assert.strictEqual(submitG9.data.total_score, 100, 'Grade 9 exam with 6/8 chosen items should score 100/100');
+    console.log('✅ Grade 9 Python Final Exam ("מבחן מסכם בשפת Python – כיתה ט\'") verified: 100/100 with 6-of-8 choice!');
+
+    // Clean up test attempts
+    const { db } = require('../db/database');
+    db.prepare("DELETE FROM attempts WHERE student_id_number IN ('999111222', '888777666')").run();
+
+    console.log('🎉 ALL VERIFICATION TESTS PASSED SUCCESSFULLY!');
+  } finally {
+    server.close();
+  }
+}
+
+runVerification().catch((err) => {
+  console.error('❌ Verification failed:', err);
+  process.exit(1);
+});

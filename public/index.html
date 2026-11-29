@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מבחן בפייתון</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-title">
+        <span>🐍 מבחן בפייתון</span>
+        <span id="header-exam-badge" class="brand-badge hidden"></span>
+      </div>
+      <div id="exam-active-hud" class="hidden" style="display: flex; align-items: safe center; gap: 1rem;">
+        <span id="hud-student-name" style="font-weight: 600; font-size: 0.92rem;"></span>
+        <span id="hud-save-indicator" style="font-size: 0.82rem; color: var(--text-muted);">נשמר אוטומטית</span>
+        <div id="hud-timer" class="timer-box" aria-live="polite">40:00</div>
+        <button type="button" id="btn-open-submit-modal" class="btn btn-success btn-sm">הגש מבחן</button>
+      </div>
+      <nav id="header-teacher-link">
+        <a href="/teacher.html" class="btn btn-outline btn-sm">ממשק מרצה</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==========================================
+         VIEW 1: CLEAN STUDENT ENTRY (NO ENTRY CODE!)
+         ========================================== -->
+    <section id="view-login" class="card" style="max-inline-size: 460px; margin-inline: auto; margin-block-start: 2.5rem; padding: 2rem;">
+      <div style="text-align: center; margin-block-end: 1.5rem;">
+        <div style="font-size: 2.4rem; margin-block-end: 0.3rem;">🐍</div>
+        <h1 id="login-exam-title" style="margin: 0; font-size: 1.45rem;">כניסה למבחן בפייתון</h1>
+        <p id="clean-exam-subtitle" style="margin-block: 0.35rem 0; font-size: 0.9rem; color: var(--text-secondary);">
+          הזינו שם מלא ותעודת זהות כדי להתחיל את המבחן
+        </p>
+      </div>
+
+      <form id="form-join-exam">
+        <!-- Shown only if there are multiple exams in the repository and no ?exam=ID was in the link -->
+        <div id="exam-selector-group" class="form-group hidden">
+          <label class="form-label" for="select-public-exam">בחירת מבחן:</label>
+          <select id="select-public-exam" class="form-control"></select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-student-name">שם מלא:</label>
+          <input
+            type="text"
+            id="input-student-name"
+            class="form-control"
+            autocomplete="name"
+            placeholder="שם פרטי ושם משפחה"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-student-id">תעודת זהות:</label>
+          <input
+            type="text"
+            id="input-student-id"
+            class="form-control input-ltr"
+            placeholder="123456789"
+            required
+          >
+        </div>
+
+        <div style="font-size: 0.84rem; color: var(--text-secondary); background: var(--bg-subtle); padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); margin-block-end: 1.1rem;">
+          🔒 המבחן מתבצע <strong>במסך מלא</strong>. יציאה ממסך מלא או מעבר לחלון אחר ינעלו את המבחן מיד.
+        </div>
+
+        <div id="login-error-box" class="alert alert-danger hidden"></div>
+
+        <button type="submit" id="btn-start-exam" class="btn btn-primary" style="inline-size: 100%; font-size: 1.05rem; padding-block: 0.75rem;">
+          התחל מבחן
+        </button>
+      </form>
+    </section>
+
+    <!-- ==========================================
+         VIEW 2: ACTIVE EXAM WORKSPACE
+         ========================================== -->
+    <section id="view-exam" class="hidden">
+      <div class="card">
+        <h1 id="exam-main-title" style="margin-block: 0 0.35rem; font-size: 1.45rem;"></h1>
+        <p id="exam-main-desc" style="margin: 0; color: var(--text-secondary);"></p>
+      </div>
+
+      <div id="exam-questions-container"></div>
+
+      <div class="card" style="text-align: center; padding: 1.75rem;">
+        <p style="margin-block: 0 1rem; font-weight: 600;">סיימתם לענות על כל השאלות? לחצו להגשה ולקבלת ציון ודוח תשובות מפורט.</p>
+        <button type="button" id="btn-bottom-submit" class="btn btn-success" style="font-size: 1.1rem; padding-block: 0.75rem; padding-inline: 2.2rem;">
+          ✅ הגש מבחן וקבל ציון
+        </button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 3: DISQUALIFIED / LOCKED SCREEN
+         ========================================== -->
+    <section id="view-disqualified" class="card hidden" style="max-inline-size: 640px; margin-inline: auto; text-align: center; border: 2px solid var(--danger);">
+      <div style="font-size: 3rem; margin-block-end: 0.5rem;">🚫</div>
+      <h1 style="color: var(--danger); margin-block: 0 0.5rem;">המבחן נפסל וננעל</h1>
+      <p style="font-size: 1rem; color: var(--text-secondary);">
+        זוהתה יציאה ממסך מלא או מעבר לחלון אחר.
+      </p>
+      <div id="disqualified-reason-box" class="alert alert-danger" style="text-align: right;"></div>
+      <div id="reopen-ready-banner" class="alert alert-success hidden">
+        <strong>🎉 המרצה אישר את המשך המבחן שלך!</strong>
+        <div style="margin-block-start: 0.65rem;">
+          <button type="button" id="btn-resume-after-reopen" class="btn btn-success">
+            חזור למבחן במסך מלא
+          </button>
+        </div>
+      </div>
+      <div style="margin-block-start: 1rem; display: flex; justify-content: center; gap: 0.65rem;">
+        <button type="button" id="btn-check-reopen-status" class="btn btn-outline btn-sm">
+          🔄 בדוק אישור מרצה
+        </button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         VIEW 4: SUBMITTED / FULL REPORT & EXPLANATIONS
+         ========================================== -->
+    <section id="view-submitted" class="hidden" style="max-inline-size: 960px; margin-inline: auto;">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: safe center; flex-wrap: wrap; gap: 1rem; padding-block-end: 1rem; border-block-end: 1px solid var(--border-subtle);">
+          <div>
+            <h1 id="submitted-heading" style="margin: 0; font-size: 1.5rem;">המבחן הוגש – דוח ציון ותשובות</h1>
+            <p id="submitted-subtitle" style="color: var(--text-secondary); margin-block: 0.25rem 0;"></p>
+          </div>
+          <button type="button" id="btn-new-student-session" class="btn btn-outline btn-sm">
+            🔄 יציאה למסך הראשי (תלמיד חדש)
+          </button>
+        </div>
+
+        <div id="submitted-score-summary" style="margin-block-start: 1.25rem;"></div>
+      </div>
+
+      <div id="submitted-detailed-report"></div>
+    </section>
+  </main>
+
+  <dialog id="dialog-confirm-submit" aria-labelledby="dialog-submit-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h1 id="dialog-submit-title">אישור הגשת מבחן</h1>
+      </div>
+      <p>האם להגיש את המבחן כעת ולקבל את הציון הסופי ודוח הפתרונות המלא?</p>
+      <form method="dialog" class="dialog-actions">
+        <button value="cancel" class="btn btn-outline" autofocus>חזרה למבחן</button>
+        <button value="confirm" class="btn btn-success">הגש מבחן</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="/student.js"></script>
+</body>
+</html>
