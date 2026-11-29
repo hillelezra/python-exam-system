@@ -347,6 +347,12 @@ async function runVerification() {
     assert.strictEqual(submitG9.status, 200);
     assert.strictEqual(submitG9.data.total_score, 100, 'Grade 9 exam with 5/8 and 2/3 chosen items should score 100/100');
 
+    // Verify QR code SVG generation endpoint
+    const qrRes = await requestJson(baseUrl, 'GET', `/api/public/qr?examId=${grade9Exam.id}`);
+    assert.strictEqual(qrRes.status, 200);
+    assert.strictEqual(String(qrRes.data).includes('<svg'), true, 'QR endpoint must return valid SVG');
+    console.log('✅ Mobile QR code SVG endpoint verified.');
+
     // Verify PDF/Print report generation endpoint
     const pdfReportRes = await requestJson(
       baseUrl,

@@ -92,6 +92,12 @@
         <button type="submit" id="btn-start-exam" class="btn btn-primary" style="inline-size: 100%; font-size: 1.05rem; padding-block: 0.75rem;">
           התחל מבחן
         </button>
+
+        <div style="margin-block-start: 0.85rem; text-align: center;">
+          <button type="button" id="btn-show-student-qr" class="btn btn-outline btn-sm" style="inline-size: 100%;">
+            📱 הצג קוד QR לסריקה וכניסה מהמובייל
+          </button>
+        </div>
       </form>
     </section>
 
@@ -184,6 +190,24 @@
         <button value="cancel" class="btn btn-outline" autofocus>חזרה למבחן</button>
         <button value="confirm" class="btn btn-success">הגש מבחן</button>
       </form>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-student-qr" aria-labelledby="dialog-student-qr-title" style="max-inline-size: min(440px, 94dvw);">
+    <div class="dialog-inner" style="text-align: center;">
+      <div class="dialog-header">
+        <h1 id="dialog-student-qr-title">📱 סריקת קוד QR לכניסה מהנייד</h1>
+        <form method="dialog">
+          <button value="close" class="btn btn-outline btn-sm">✕ סגור</button>
+        </form>
+      </div>
+      <div id="student-qr-exam-title" style="font-size: 1.15rem; font-weight: 800; color: var(--primary); margin-block-end: 0.75rem;"></div>
+      <div style="display: inline-block; padding: 0.85rem; background: #ffffff; border: 3px solid var(--primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);">
+        <img id="student-qr-img" alt="קוד QR לסריקת המבחן" style="inline-size: 260px; block-size: 260px; display: block;">
+      </div>
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin-block: 0.75rem 0;">
+        סרקו את הקוד באמצעות מצלמת הטלפון הנייד (באותה רשת Wi-Fi) לפתיחת המבחן בנייד.
+      </p>
     </div>
   </dialog>
 

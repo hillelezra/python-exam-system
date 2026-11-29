@@ -19,6 +19,18 @@
     return `${base}/?exam=${examId}&new=1`;
   }
 
+  function getQrSvgEndpointUrl(examUrl) {
+    return `/api/public/qr?url=${encodeURIComponent(examUrl)}`;
+  }
+
+  function openQrModal(examTitle, examUrl) {
+    if (!dialogQrCode) return;
+    document.getElementById('qr-modal-exam-title').textContent = examTitle || 'מבחן בפייתון';
+    document.getElementById('qr-modal-url').textContent = examUrl;
+    document.getElementById('qr-modal-img').src = getQrSvgEndpointUrl(examUrl);
+    dialogQrCode.showModal();
+  }
+
   let builderState = {
     ioRows: [],
     blanks: [],
@@ -59,6 +71,7 @@
   const dialogEditQuestion = document.getElementById('dialog-edit-question');
   const dialogPythonTester = document.getElementById('dialog-python-tester');
   const dialogSmtpSettings = document.getElementById('dialog-smtp-settings');
+  const dialogQrCode = document.getElementById('dialog-qr-code');
 
   const VERSION_LABELS = {
     1: "גרסה א'",
@@ -169,6 +182,8 @@
           const updatedUrl = getShareableExamUrl(currentEditingExam.id);
           document.getElementById('exam-direct-link-text').textContent = updatedUrl;
           document.getElementById('link-preview-exam').href = updatedUrl;
+          const inlineQr = document.getElementById('exam-inline-qr-img');
+          if (inlineQr) inlineQr.src = getQrSvgEndpointUrl(updatedUrl);
         }
       }
       const banner = document.getElementById('python-status-banner');
@@ -234,7 +249,10 @@
                 <div style="display: flex; align-items: safe center; gap: 0.45rem; flex-wrap: wrap;">
                   <code dir="ltr" style="background: var(--bg-subtle); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.86rem;">${escapeHtml(directUrl)}</code>
                   <button type="button" class="btn btn-outline btn-sm copy-exam-url-btn" data-url="${escapeHtml(directUrl)}">
-                    📋 העתק קישור לתלמיד
+                    📋 העתק קישור
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm show-exam-qr-btn" data-title="${escapeHtml(e.title)}" data-url="${escapeHtml(directUrl)}">
+                    📱 קוד QR לנייד
                   </button>
                 </div>
               </td>
@@ -259,6 +277,12 @@
           const orig = btn.textContent;
           btn.textContent = '✓ הקישור הועתק!';
           setTimeout(() => (btn.textContent = orig), 1500);
+        });
+      });
+
+      tbody.querySelectorAll('.show-exam-qr-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openQrModal(btn.dataset.title, btn.dataset.url);
         });
       });
 
@@ -288,6 +312,8 @@
       document.getElementById('exam-page-heading').textContent = `דף מבחן: ${currentEditingExam.title}`;
       document.getElementById('exam-direct-link-text').textContent = directUrl;
       document.getElementById('link-preview-exam').href = directUrl;
+      const inlineQr = document.getElementById('exam-inline-qr-img');
+      if (inlineQr) inlineQr.src = getQrSvgEndpointUrl(directUrl);
 
       document.getElementById('exam-meta-title').value = currentEditingExam.title;
       document.getElementById('exam-meta-duration').value = currentEditingExam.duration_minutes;
@@ -312,6 +338,34 @@
     btn.textContent = '✓ הקישור הועתק ללוח!';
     setTimeout(() => (btn.textContent = orig), 1600);
   });
+
+  const btnOpenLargeQr = document.getElementById('btn-open-large-qr');
+  const inlineQrImg = document.getElementById('exam-inline-qr-img');
+  if (btnOpenLargeQr) {
+    btnOpenLargeQr.addEventListener('click', () => {
+      const url = document.getElementById('exam-direct-link-text').textContent;
+      const title = currentEditingExam ? currentEditingExam.title : 'מבחן בפייתון';
+      openQrModal(title, url);
+    });
+  }
+  if (inlineQrImg) {
+    inlineQrImg.addEventListener('click', () => {
+      const url = document.getElementById('exam-direct-link-text').textContent;
+      const title = currentEditingExam ? currentEditingExam.title : 'מבחן בפייתון';
+      openQrModal(title, url);
+    });
+  }
+
+  const btnQrModalCopy = document.getElementById('btn-qr-modal-copy');
+  if (btnQrModalCopy) {
+    btnQrModalCopy.addEventListener('click', () => {
+      const url = document.getElementById('qr-modal-url').textContent;
+      navigator.clipboard.writeText(url);
+      const orig = btnQrModalCopy.textContent;
+      btnQrModalCopy.textContent = '✓ הקישור הועתק!';
+      setTimeout(() => (btnQrModalCopy.textContent = orig), 1600);
+    });
+  }
 
   document.getElementById('form-update-exam-meta').addEventListener('submit', async (e) => {
     e.preventDefault();

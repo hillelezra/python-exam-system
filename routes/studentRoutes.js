@@ -1,8 +1,10 @@
 const express = require('express');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
 const { db } = require('../db/database');
 const { gradeExamAttempt } = require('../utils/grader');
 const { buildPrintableReportHtml, sendReportEmailIfConfigured } = require('../utils/reportGenerator');
+const { getNetworkAccessInfo } = require('../utils/networkTunnel');
 
 const router = express.Router();
 
@@ -130,6 +132,8 @@ router.get('/public/exams/:examId', (req, res) => {
     return res.status(404).json({ error: 'המבחן המבוקש לא נמצא במערכת.' });
   }
 
+  const port = parseInt(process.env.PORT || '3000', 10);
+  const netInfo = getNetworkAccessInfo(port);
   res.json({
     exam: {
       id: exam.id,
@@ -138,9 +142,39 @@ router.get('/public/exams/:examId', (req, res) => {
       duration_minutes: exam.duration_minutes,
       is_open: Boolean(exam.is_open),
       max_violations: exam.max_violations,
-      sections: JSON.parse(exam.sections_json || '[]')
+      sections: JSON.parse(exam.sections_json || '[]'),
+      mobileUrl: `${netInfo.preferredOrigin}/?exam=${exam.id}&new=1`
     }
   });
+});
+
+/**
+ * GET /api/public/qr
+ * Generates a crisp SVG QR code for scanning with a mobile phone camera.
+ */
+router.get('/public/qr', async (req, res) => {
+  try {
+    const port = parseInt(process.env.PORT || '3000', 10);
+    const netInfo = getNetworkAccessInfo(port);
+    const examId = parseInt(req.query.examId || '2', 10) || 2;
+    const targetUrl = String(req.query.url || `${netInfo.preferredOrigin}/?exam=${examId}&new=1`).trim();
+
+    const svg = await QRCode.toString(targetUrl, {
+      type: 'svg',
+      margin: 1,
+      width: 280,
+      color: {
+        dark: '#0f172a',
+        light: '#ffffff'
+      }
+    });
+
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(svg);
+  } catch (err) {
+    res.status(500).send('Error generating QR code');
+  }
 });
 
 /**

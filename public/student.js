@@ -1665,6 +1665,17 @@
     }
   });
 
+  const btnShowStudentQr = document.getElementById('btn-show-student-qr');
+  const dialogStudentQr = document.getElementById('dialog-student-qr');
+  if (btnShowStudentQr && dialogStudentQr) {
+    btnShowStudentQr.addEventListener('click', () => {
+      const targetExamId = state.examId || 2;
+      document.getElementById('student-qr-exam-title').textContent = loginExamTitle.textContent || 'מבחן בפייתון';
+      document.getElementById('student-qr-img').src = `/api/public/qr?examId=${encodeURIComponent(targetExamId)}&t=${Date.now()}`;
+      dialogStudentQr.showModal();
+    });
+  }
+
   document.getElementById('btn-new-student-session').addEventListener('click', () => {
     clearSavedAttemptCredentials();
     state.attemptId = null;
