@@ -40,11 +40,20 @@
 
   const btnLogout = document.getElementById('btn-admin-logout');
   const btnOpenPyTester = document.getElementById('btn-open-python-tester');
+  const btnOpenSmtpSettings = document.getElementById('btn-open-smtp-settings');
 
   const dialogInspect = document.getElementById('dialog-inspect-attempt');
   const dialogImportJson = document.getElementById('dialog-import-json');
   const dialogEditQuestion = document.getElementById('dialog-edit-question');
   const dialogPythonTester = document.getElementById('dialog-python-tester');
+  const dialogSmtpSettings = document.getElementById('dialog-smtp-settings');
+
+  const VERSION_LABELS = {
+    1: "גרסה א'",
+    2: "גרסה ב'",
+    3: "גרסה ג'",
+    4: "גרסה ד'"
+  };
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -111,6 +120,7 @@
     dashboardView.classList.add('hidden');
     btnLogout.classList.add('hidden');
     btnOpenPyTester.classList.add('hidden');
+    if (btnOpenSmtpSettings) btnOpenSmtpSettings.classList.add('hidden');
   }
 
   btnLogout.addEventListener('click', logoutAdmin);
@@ -120,6 +130,7 @@
     dashboardView.classList.remove('hidden');
     btnLogout.classList.remove('hidden');
     btnOpenPyTester.classList.remove('hidden');
+    if (btnOpenSmtpSettings) btnOpenSmtpSettings.classList.remove('hidden');
 
     await loadSystemStatus();
     await loadExamsRepository();
@@ -373,6 +384,7 @@
           <tr style="${a.status === 'disqualified' ? 'background: #fff1f2;' : ''}">
             <td>
               <strong>${escapeHtml(a.student_name)}</strong>
+              <span class="brand-badge" style="font-size: 0.74rem; margin-inline-start: 0.35rem;">${escapeHtml(VERSION_LABELS[a.exam_version || 1] || "גרסה א'")}</span>
               <div style="font-size: 0.8rem; color: var(--text-muted);" dir="ltr">ת.ז: ${escapeHtml(a.student_id_number)}</div>
             </td>
             <td>${statusBadgeMap[a.status] || escapeHtml(a.status)}</td>
@@ -1242,6 +1254,69 @@
   btnOpenPyTester.addEventListener('click', () => {
     dialogPythonTester.showModal();
   });
+
+  if (btnOpenSmtpSettings && dialogSmtpSettings) {
+    let hasExistingSmtpPass = false;
+
+    btnOpenSmtpSettings.addEventListener('click', async () => {
+      const statusEl = document.getElementById('smtp-save-status');
+      const hintEl = document.getElementById('smtp-pass-hint');
+      statusEl.classList.add('hidden');
+      document.getElementById('input-smtp-pass').value = '';
+
+      try {
+        const res = await adminFetch('/api/admin/smtp-settings');
+        const data = await res.json();
+        document.getElementById('input-smtp-user').value = data.smtp_user || '';
+        hasExistingSmtpPass = Boolean(data.has_password);
+        hintEl.textContent = hasExistingSmtpPass
+          ? '✓ סיסמת אפליקציה כבר שמורה במערכת. השאירו ריק כדי לשמור על הקיימת, או הזינו חדשה לעדכון.'
+          : 'הזינו את סיסמת האפליקציה בת 16 התווים מחשבון הגוגל שלכם.';
+      } catch (_) {}
+
+      dialogSmtpSettings.showModal();
+    });
+
+    document.getElementById('form-smtp-settings').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const smtpUser = document.getElementById('input-smtp-user').value.trim();
+      const smtpPass = document.getElementById('input-smtp-pass').value.trim();
+      const statusEl = document.getElementById('smtp-save-status');
+
+      if (!smtpPass && !hasExistingSmtpPass) {
+        statusEl.className = 'alert alert-danger';
+        statusEl.textContent = 'יש להזין את סיסמת האפליקציה בת 16 התווים.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const res = await adminFetch('/api/admin/smtp-settings', {
+          method: 'POST',
+          body: {
+            smtp_user: smtpUser,
+            smtp_pass: smtpPass,
+            keep_existing_password: hasExistingSmtpPass && !smtpPass
+          }
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          hasExistingSmtpPass = true;
+          statusEl.className = 'alert alert-success';
+          statusEl.textContent = '✅ ' + data.message;
+          statusEl.classList.remove('hidden');
+        } else {
+          statusEl.className = 'alert alert-danger';
+          statusEl.textContent = data.error || 'שגיאה בשמירת הגדרות המייל.';
+          statusEl.classList.remove('hidden');
+        }
+      } catch (_) {
+        statusEl.className = 'alert alert-danger';
+        statusEl.textContent = 'שגיאת תקשורת בשמירת ההגדרות.';
+        statusEl.classList.remove('hidden');
+      }
+    });
+  }
 
   document.getElementById('btn-run-py-test').addEventListener('click', async () => {
     const code = document.getElementById('py-test-code').value;

@@ -3,6 +3,7 @@
 
   let state = {
     examId: null,
+    examVersion: 1,
     attemptId: null,
     attemptToken: null,
     status: null,
@@ -18,6 +19,46 @@
     autoSaveInterval: null,
     reopenPollInterval: null
   };
+
+  const VERSION_LABELS = {
+    1: "גרסה א'",
+    2: "גרסה ב'",
+    3: "גרסה ג'",
+    4: "גרסה ד'"
+  };
+
+  // Concise Hebrew explanations for Python string & list commands
+  const PYTHON_COMMAND_TOOLTIPS = {
+    len: 'len(x) – מחזירה את מספר האיברים ברשימה או מספר התווים במחרוזת.',
+    append: 'list.append(x) – מוסיפה את האיבר x לסוף הרשימה.',
+    insert: 'list.insert(i, x) – מוסיפה את האיבר x למיקום (אינדקס) i ברשימה.',
+    pop: 'list.pop(i) – מסירה ומחזירה את האיבר במיקום i (או את האחרון אם לא צוין מיקום).',
+    remove: 'list.remove(x) – מסירה מהרשימה את המופע הראשון של הערך x.',
+    sum: 'sum(list) – מחשבת ומחזירה את סכום כל המספרים ברשימה.',
+    max: 'max(list) – מחזירה את הערך הגדול ביותר ברשימה.',
+    min: 'min(list) – מחזירה את הערך הקטן ביותר ברשימה.',
+    range: 'range(start, stop, step) – מייצרת סדרת מספרים מ-start עד stop-1 בקפיצות של step.',
+    split: 'str.split() – מפרקת מחרוזת לרשימת מילים (לפי רווחים או תו מפריד).',
+    join: 'sep.join(list) – מחברת רשימת מחרוזות למחרוזת אחת עם המפריד sep ביניהן.',
+    strip: 'str.strip() – מסירה רווחים מיותרים מתחילת המחרוזת ומסופה.',
+    lower: 'str.lower() – מחזירה את המחרוזת כשהאותיות באנגלית מומרות לאותיות קטנות.',
+    upper: 'str.upper() – מחזירה את המחרוזת כשהאותיות באנגלית מומרות לאותיות גדולות.',
+    count: 'count(x) – סופרת ומחזירה כמה פעמים x מופיע במחרוזת או ברשימה.',
+    isdigit: 'str.isdigit() – בודקת אם כל התווים במחרוזת הם ספרות (מחזירה True או False).',
+    isalpha: 'str.isalpha() – בודקת אם כל התווים במחרוזת הם אותיות (מחזירה True או False).',
+    find: 'str.find(sub) – מחזירה את האינדקס הראשון של תת-המחרוזת sub (או -1 אם לא נמצאה).',
+    index: 'index(x) – מחזירה את האינדקס הראשון שבו מופיע הערך x.',
+    replace: 'str.replace(old, new) – מחליפה את כל המופעים של old ב-new בתוך המחרוזת.',
+    reverse: 'list.reverse() – הופכת את סדר האיברים ברשימה.',
+    sort: 'list.sort() – ממיינת את איברי הרשימה בסדר עולה.',
+    copy: 'list.copy() – יוצרת ומחזירה עותק חדש של הרשימה.',
+    extend: 'list.extend(other) – מוסיפה את כל איברי הרשימה other לסוף הרשימה.'
+  };
+
+  const PYTHON_CMD_REGEX = new RegExp(
+    `\\b(${Object.keys(PYTHON_COMMAND_TOOLTIPS).join('|')})(?=\\s*\\()`,
+    'g'
+  );
 
   const viewLogin = document.getElementById('view-login');
   const viewExam = document.getElementById('view-exam');
@@ -162,15 +203,24 @@
   // =========================================================
   // RENDER EXAM QUESTIONS
   // =========================================================
+  function decoratePythonCommands(escapedCodeHtml) {
+    if (!escapedCodeHtml) return '';
+    return escapedCodeHtml.replace(PYTHON_CMD_REGEX, (match) => {
+      const tip = PYTHON_COMMAND_TOOLTIPS[match];
+      if (!tip) return match;
+      return `<span class="py-cmd-tooltip" data-cmd="${escapeHtml(match)}" data-tip="${escapeHtml(tip)}" tabindex="0">${match}</span>`;
+    });
+  }
+
   function renderCodeBlock(code, caption = 'Python') {
     if (!code) return '';
     return `
       <div class="code-block-wrapper" dir="ltr" lang="en">
         <div class="code-block-header">
           <span>${escapeHtml(caption)}</span>
-          <span>Python 3</span>
+          <span>Python 3 • עמדו עם העכבר על פקודה להסבר</span>
         </div>
-        <pre class="code-pre" role="region" aria-label="${escapeHtml(caption)}" tabindex="0"><code>${escapeHtml(code)}</code></pre>
+        <pre class="code-pre" role="region" aria-label="${escapeHtml(caption)}" tabindex="0"><code>${decoratePythonCommands(escapeHtml(code))}</code></pre>
       </div>
     `;
   }
@@ -179,7 +229,7 @@
     if (!Array.isArray(numberedLines) || numberedLines.length === 0) return '';
     const linesHtml = numberedLines
       .map((item) => {
-        let codeHtml = escapeHtml(item.code);
+        let codeHtml = decoratePythonCommands(escapeHtml(item.code));
         codeHtml = codeHtml.replace(/\[השלמה\s*(\d+)\]/g, '<span class="blank-pill">[השלמה $1]</span>');
         return `
           <li class="numbered-code-line">
@@ -194,7 +244,7 @@
       <div class="code-block-wrapper" dir="ltr" lang="en">
         <div class="code-block-header">
           <span>${escapeHtml(caption)}</span>
-          <span>שורות ממוספרות</span>
+          <span>שורות ממוספרות • עמדו עם העכבר על פקודה להסבר</span>
         </div>
         <ol class="numbered-code-list" tabindex="0" role="region" aria-label="${escapeHtml(caption)}">
           ${linesHtml}
@@ -204,9 +254,12 @@
   }
 
   function renderExamWorkspace() {
-    document.getElementById('exam-main-title').textContent = state.exam.title;
+    const verLabel = VERSION_LABELS[state.examVersion] || '';
+    document.getElementById('exam-main-title').textContent = verLabel
+      ? `${state.exam.title} (${verLabel})`
+      : state.exam.title;
     document.getElementById('exam-main-desc').textContent = state.exam.description || '';
-    hudStudentName.textContent = `👤 ${state.studentName}`;
+    hudStudentName.textContent = `👤 ${state.studentName}${verLabel ? ' • ' + verLabel : ''}`;
 
     const sections = state.exam.sections || [];
     const questionsBySection = {};
@@ -649,10 +702,17 @@
       const numberedLines = cfg.numberedLines || [];
       const linesHtml = numberedLines
         .map((item) => {
-          const escapedLine = escapeHtml(item.code);
-          const withInlineControls = escapedLine.replace(/\[השלמה\s*(\d+)\]/g, (_, numStr) =>
-            renderInlineBlankControl(parseInt(numStr, 10))
-          );
+          const rawCode = String(item.code || '');
+          const parts = rawCode.split(/(\[השלמה\s*\d+\])/g);
+          const withInlineControls = parts
+            .map((part) => {
+              const m = part.match(/^\[השלמה\s*(\d+)\]$/);
+              if (m) {
+                return renderInlineBlankControl(parseInt(m[1], 10));
+              }
+              return decoratePythonCommands(escapeHtml(part));
+            })
+            .join('');
           return `
             <li class="numbered-code-line" style="padding-block: 0.22rem;">
               <span class="line-num-badge">(${Number(item.line)})</span>
@@ -773,31 +833,13 @@
       `;
     }
 
-    const itemsArr = Array.isArray(cfg.items) ? cfg.items : [];
-    const totalSubItems = itemsArr.length;
-    const requiredSubItems = totalSubItems >= 3
-      ? Number(cfg.maxBestItems || Math.floor((totalSubItems * 2) / 3))
-      : totalSubItems;
-    const perItemRedistributed = requiredSubItems > 0
-      ? Math.round((Number(q.points) / requiredSubItems) * 100) / 100
-      : Number(q.points);
-
-    const choiceBannerHtml = totalSubItems >= 3 && requiredSubItems < totalSubItems
-      ? `<div class="alert alert-info" style="font-size: 0.9rem; padding: 0.6rem 0.9rem; margin-block-end: 0.85rem;">
-           🎯 <strong>שאלת בחירה (שני שליש):</strong> יש לענות על <strong>${requiredSubItems} מתוך ${totalSubItems} סעיפים</strong>
-           (<strong>${perItemRedistributed} נק'</strong> לכל סעיף נבחר, סה"כ <strong>${Number(q.points)} נק'</strong> לשאלה).
-           אם תענו על יותר מ-${requiredSubItems} סעיפים, המערכת תחשיב אוטומטית את ${requiredSubItems} הסעיפים עם הציון הגבוה ביותר!
-         </div>`
-      : '';
-
     return `
       <article class="card" id="question-card-${q.id}">
         <div class="card-header">
           <h3 class="card-title">${escapeHtml(q.title)}</h3>
           <span class="brand-badge">${Number(q.points)} נקודות</span>
         </div>
-        <p style="margin-block: 0 0.75rem; white-space: pre-line;">${escapeHtml(q.prompt)}</p>
-        ${choiceBannerHtml}
+        <p style="margin-block: 0 0.85rem; white-space: pre-line; line-height: 1.65;">${escapeHtml(q.prompt)}</p>
         ${bodyHtml}
       </article>
     `;
@@ -1270,6 +1312,14 @@
     }
 
     showOnlyView('submitted');
+    const scrollToReportTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    scrollToReportTop();
+    requestAnimationFrame(scrollToReportTop);
+    setTimeout(scrollToReportTop, 80);
   }
 
   // =========================================================
@@ -1321,6 +1371,7 @@
 
       state.status = data.status;
       state.examId = data.examId || state.examId;
+      state.examVersion = data.examVersion || state.examVersion || 1;
       state.studentName = data.studentName || state.studentName;
       state.studentIdNumber = data.studentIdNumber || state.studentIdNumber;
       if (data.exam && data.exam.title) {
@@ -1395,6 +1446,7 @@
       state.attemptId = data.attemptId;
       state.attemptToken = data.attemptToken;
       state.examId = targetExamId;
+      state.examVersion = data.examVersion || 1;
       state.studentName = studentName;
       state.studentIdNumber = studentIdNumber;
       state.status = data.status;
@@ -1521,6 +1573,57 @@
     inputStudentId.value = '';
     showOnlyView('login');
   });
+
+  // Floating Tooltip Controller for Python String/List Commands
+  const floatingTooltip = document.createElement('div');
+  floatingTooltip.id = 'py-floating-tooltip';
+  floatingTooltip.className = 'py-floating-tooltip hidden';
+  floatingTooltip.setAttribute('dir', 'rtl');
+  document.body.appendChild(floatingTooltip);
+
+  function showCommandTooltip(targetEl) {
+    const tipText = targetEl.getAttribute('data-tip');
+    if (!tipText) return;
+    floatingTooltip.textContent = tipText;
+    floatingTooltip.classList.remove('hidden');
+
+    const rect = targetEl.getBoundingClientRect();
+    const tipRect = floatingTooltip.getBoundingClientRect();
+    let top = rect.top - tipRect.height - 8;
+    if (top < 8) {
+      top = rect.bottom + 8;
+    }
+    let left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(10, Math.min(window.innerWidth - tipRect.width - 10, left));
+
+    floatingTooltip.style.top = `${Math.round(top)}px`;
+    floatingTooltip.style.left = `${Math.round(left)}px`;
+  }
+
+  function hideCommandTooltip() {
+    floatingTooltip.classList.add('hidden');
+  }
+
+  document.addEventListener('mouseover', (e) => {
+    const cmdEl = e.target && e.target.closest ? e.target.closest('.py-cmd-tooltip') : null;
+    if (cmdEl) {
+      showCommandTooltip(cmdEl);
+    } else {
+      hideCommandTooltip();
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    const cmdEl = e.target && e.target.closest ? e.target.closest('.py-cmd-tooltip') : null;
+    if (cmdEl) showCommandTooltip(cmdEl);
+  });
+
+  document.addEventListener('focusout', (e) => {
+    const cmdEl = e.target && e.target.closest ? e.target.closest('.py-cmd-tooltip') : null;
+    if (cmdEl) hideCommandTooltip();
+  });
+
+  window.addEventListener('scroll', hideCommandTooltip, { passive: true });
 
   (async function init() {
     const params = new URLSearchParams(window.location.search);

@@ -1,3 +1,5 @@
+const { db } = require('../db/database');
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -5,6 +7,31 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+const VERSION_LABELS = {
+  1: "גרסה א'",
+  2: "גרסה ב'",
+  3: "גרסה ג'",
+  4: "גרסה ד'"
+};
+
+function getSmtpSettings() {
+  const getSetting = (key) => {
+    try {
+      const row = db.prepare('SELECT value FROM system_settings WHERE key = ?').get(key);
+      return row && row.value ? String(row.value).trim() : '';
+    } catch (_) {
+      return '';
+    }
+  };
+
+  const smtpUser = getSetting('smtp_user') || process.env.SMTP_USER || '';
+  const smtpPass = (getSetting('smtp_pass') || process.env.SMTP_PASS || '').replace(/\s+/g, '');
+  const smtpHost = getSetting('smtp_host') || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = parseInt(getSetting('smtp_port') || process.env.SMTP_PORT || '465', 10);
+
+  return { smtpUser, smtpPass, smtpHost, smtpPort };
 }
 
 /**
@@ -161,6 +188,7 @@ function buildPrintableReportHtml(exam, attempt, fullReport = [], autoPrint = fa
         <h1 style="margin:0 0 6px; font-size:1.45rem; color:#1e3a8a;">${escapeHtml(exam ? exam.title : 'מבחן בפייתון')}</h1>
         <div><strong>שם התלמיד/ה:</strong> ${escapeHtml(attempt.student_name)}</div>
         <div><strong>תעודת זהות:</strong> ${escapeHtml(attempt.student_id_number)}</div>
+        <div><strong>גרסת מבחן:</strong> ${escapeHtml(VERSION_LABELS[attempt.exam_version || 1] || "גרסה א'")}</div>
         ${attempt.student_email ? `<div><strong>אימייל:</strong> ${escapeHtml(attempt.student_email)}</div>` : ''}
         <div><strong>מועד הגשה:</strong> ${escapeHtml(submittedDate)}</div>
       </div>
@@ -199,16 +227,13 @@ async function sendReportEmailIfConfigured(exam, attempt, fullReport = [], overr
     return { sent: false, reason: 'לא הוזנה כתובת אימייל תקינה.' };
   }
 
-  const smtpUser = process.env.SMTP_USER || '';
-  const smtpPass = process.env.SMTP_PASS || '';
-  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-  const smtpPort = parseInt(process.env.SMTP_PORT || '465', 10);
+  const { smtpUser, smtpPass, smtpHost, smtpPort } = getSmtpSettings();
 
   if (!smtpUser || !smtpPass) {
     return {
       sent: false,
       smtpConfigured: false,
-      reason: 'שרת שליחת המייל (SMTP_USER / SMTP_PASS בקובץ .env) טרם הוגדר. ניתן להוריד את הדוח כ-PDF בלחיצה על כפתור ההורדה.'
+      reason: 'טרם הוגדר חשבון מייל שולח במערכת. המרצה יכול להגדיר זאת בלחיצה על "✉️ הגדרת מייל שולח" בממשק המרצה. בינתיים קובץ הדוח המלא יורד אוטומטית למחשב.'
     };
   }
 
@@ -246,5 +271,6 @@ async function sendReportEmailIfConfigured(exam, attempt, fullReport = [], overr
 
 module.exports = {
   buildPrintableReportHtml,
-  sendReportEmailIfConfigured
+  sendReportEmailIfConfigured,
+  getSmtpSettings
 };

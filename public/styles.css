@@ -426,6 +426,51 @@ pre.code-pre code {
   text-align: left;
 }
 
+/* Hoverable Python String & List Command Token */
+.py-cmd-tooltip {
+  color: #93c5fd;
+  font-weight: 700;
+  border-block-end: 1.5px dashed #60a5fa;
+  cursor: help;
+  padding-inline: 0.08rem;
+  border-radius: 3px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.py-cmd-tooltip:hover,
+.py-cmd-tooltip:focus {
+  background-color: rgba(96, 165, 250, 0.24);
+  color: #ffffff;
+  outline: none;
+}
+
+/* Floating RTL Tooltip Bubble (immune to container overflow clipping) */
+.py-floating-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-inline-size: 320px;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #60a5fa;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.8rem;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  direction: rtl;
+  text-align: right;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.45);
+  pointer-events: none;
+}
+
+.py-floating-tooltip strong {
+  color: #93c5fd;
+  font-family: var(--font-mono);
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
 /* Print / Save-as-PDF Stylesheet */
 @media print {
   body {

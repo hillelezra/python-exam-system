@@ -28,20 +28,30 @@ function extractFullReportFromDetails(gradingDetailsJson) {
 
 /**
  * Strips grading_config_json from question rows so correct answers NEVER leave the server during the exam.
+ * Resolves the assigned examVersion (1..4) if the question defines multiple versions.
  */
-function sanitizeQuestionsForStudent(questionRows) {
-  return questionRows.map((q) => ({
-    id: q.id,
-    exam_id: q.exam_id,
-    section_id: q.section_id,
-    order_index: q.order_index,
-    question_type: q.question_type,
-    title: q.title,
-    prompt: q.prompt,
-    code_snippet: q.code_snippet,
-    points: q.points,
-    student_config: JSON.parse(q.student_config_json || '{}')
-  }));
+function sanitizeQuestionsForStudent(questionRows, examVersion = 1) {
+  const verKey = String(examVersion || 1);
+  return questionRows.map((q) => {
+    const rawCfg = JSON.parse(q.student_config_json || '{}');
+    const versionCfg = (rawCfg.versions && rawCfg.versions[verKey]) ? rawCfg.versions[verKey] : rawCfg;
+    const codeSnippet = (rawCfg.code_snippets_by_version && rawCfg.code_snippets_by_version[verKey])
+      ? rawCfg.code_snippets_by_version[verKey]
+      : q.code_snippet;
+    const { versions, code_snippets_by_version, ...cleanConfig } = versionCfg;
+    return {
+      id: q.id,
+      exam_id: q.exam_id,
+      section_id: q.section_id,
+      order_index: q.order_index,
+      question_type: q.question_type,
+      title: q.title,
+      prompt: q.prompt,
+      code_snippet: codeSnippet,
+      points: q.points,
+      student_config: cleanConfig
+    };
+  });
 }
 
 /**
@@ -57,7 +67,12 @@ async function checkAndExpireAttemptIfNeeded(attempt) {
       .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
       .all(attempt.exam_id);
     const savedAnswers = JSON.parse(attempt.answers_json || '{}');
-    const gradeResult = await gradeExamAttempt(questions, savedAnswers, attempt.manual_score_adjust || 0);
+    const gradeResult = await gradeExamAttempt(
+      questions,
+      savedAnswers,
+      attempt.manual_score_adjust || 0,
+      attempt.exam_version || 1
+    );
 
     db.prepare(`
       UPDATE attempts
@@ -166,6 +181,7 @@ router.post('/exams/:examId/start', async (req, res) => {
           attemptId: existing.id,
           attemptToken: existing.attempt_token,
           examId: exam.id,
+          examVersion: existing.exam_version || 1,
           status: existing.status,
           locked: true,
           studentName: existing.student_name,
@@ -189,11 +205,13 @@ router.post('/exams/:examId/start', async (req, res) => {
         .all(exam.id);
       const now = Date.now();
       const remainingSeconds = Math.max(0, Math.floor((existing.expires_at - now) / 1000));
+      const existingVersion = existing.exam_version || 1;
 
       return res.json({
         attemptId: existing.id,
         attemptToken: existing.attempt_token,
         examId: exam.id,
+        examVersion: existingVersion,
         status: 'active',
         locked: false,
         studentName: existing.student_name,
@@ -209,7 +227,7 @@ router.post('/exams/:examId/start', async (req, res) => {
           duration_minutes: exam.duration_minutes,
           sections: JSON.parse(exam.sections_json || '[]')
         },
-        questions: sanitizeQuestionsForStudent(questions)
+        questions: sanitizeQuestionsForStudent(questions, existingVersion)
       });
     }
 
@@ -219,24 +237,39 @@ router.post('/exams/:examId/start', async (req, res) => {
     const expiresAt = now + durationMs;
     const token = crypto.randomUUID();
 
+    const questions = db
+      .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+      .all(exam.id);
+
+    const hasMultiVersions = questions.some((q) => {
+      try {
+        const cfg = JSON.parse(q.student_config_json || '{}');
+        return Boolean(cfg && cfg.versions);
+      } catch (_) {
+        return false;
+      }
+    });
+    const forcedVer = Number(req.body.forceVersion);
+    const assignedVersion = hasMultiVersions
+      ? (forcedVer >= 1 && forcedVer <= 4 ? forcedVer : Math.floor(Math.random() * 4) + 1)
+      : 1;
+
     const info = db
       .prepare(`
         INSERT INTO attempts (
           exam_id, session_id, student_name, student_id_number, student_email,
-          attempt_token, status, started_at, expires_at, answers_json
-        ) VALUES (?, NULL, ?, ?, ?, ?, 'active', ?, ?, '{}')
+          exam_version, attempt_token, status, started_at, expires_at, answers_json
+        ) VALUES (?, NULL, ?, ?, ?, ?, ?, 'active', ?, ?, '{}')
       `)
-      .run(exam.id, studentName, studentIdNumber, studentEmail, token, now, expiresAt);
+      .run(exam.id, studentName, studentIdNumber, studentEmail, assignedVersion, token, now, expiresAt);
 
     const attemptId = info.lastInsertRowid;
-    const questions = db
-      .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
-      .all(exam.id);
 
     res.json({
       attemptId,
       attemptToken: token,
       examId: exam.id,
+      examVersion: assignedVersion,
       status: 'active',
       locked: false,
       studentName,
@@ -253,7 +286,7 @@ router.post('/exams/:examId/start', async (req, res) => {
         duration_minutes: exam.duration_minutes,
         sections: JSON.parse(exam.sections_json || '[]')
       },
-      questions: sanitizeQuestionsForStudent(questions)
+      questions: sanitizeQuestionsForStudent(questions, assignedVersion)
     });
   } catch (err) {
     res.status(500).json({ error: 'שגיאת שרת בפתיחת המבחן: ' + err.message });
@@ -293,6 +326,7 @@ router.get('/attempts/:id', loadStudentAttempt, async (req, res) => {
       return res.json({
         attemptId: attempt.id,
         examId: attempt.exam_id,
+        examVersion: attempt.exam_version || 1,
         status: attempt.status,
         locked: true,
         studentName: attempt.student_name,
@@ -319,10 +353,12 @@ router.get('/attempts/:id', loadStudentAttempt, async (req, res) => {
       .all(attempt.exam_id);
     const now = Date.now();
     const remainingSeconds = Math.max(0, Math.floor((attempt.expires_at - now) / 1000));
+    const currentVersion = attempt.exam_version || 1;
 
     res.json({
       attemptId: attempt.id,
       examId: attempt.exam_id,
+      examVersion: currentVersion,
       status: 'active',
       locked: false,
       studentName: attempt.student_name,
@@ -339,7 +375,7 @@ router.get('/attempts/:id', loadStudentAttempt, async (req, res) => {
         duration_minutes: exam.duration_minutes,
         sections: JSON.parse(exam.sections_json || '[]')
       },
-      questions: sanitizeQuestionsForStudent(questions)
+      questions: sanitizeQuestionsForStudent(questions, currentVersion)
     });
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בטעינת מצב המבחן: ' + err.message });
@@ -417,7 +453,12 @@ router.post('/attempts/:id/violation', loadStudentAttempt, async (req, res) => {
       const questions = db
         .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
         .all(attempt.exam_id);
-      const gradeResult = await gradeExamAttempt(questions, latestAnswers, attempt.manual_score_adjust || 0);
+      const gradeResult = await gradeExamAttempt(
+        questions,
+        latestAnswers,
+        attempt.manual_score_adjust || 0,
+        attempt.exam_version || 1
+      );
 
       db.prepare(`
         UPDATE attempts
@@ -497,7 +538,12 @@ router.post('/attempts/:id/submit', loadStudentAttempt, async (req, res) => {
       .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
       .all(attempt.exam_id);
 
-    const gradeResult = await gradeExamAttempt(questions, finalAnswers, attempt.manual_score_adjust || 0);
+    const gradeResult = await gradeExamAttempt(
+      questions,
+      finalAnswers,
+      attempt.manual_score_adjust || 0,
+      attempt.exam_version || 1
+    );
     const now = Date.now();
     const finalStatus = now > attempt.expires_at + 15000 ? 'expired' : 'submitted';
 

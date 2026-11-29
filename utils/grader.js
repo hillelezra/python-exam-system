@@ -298,15 +298,22 @@ async function evaluateInputAgainstPython(code, rawInputsArray, targetOutput, ma
  * Grades a single question and generates a detailed student-facing report object
  * (which is only sent AFTER the exam is submitted).
  */
-async function gradeQuestion(question, studentAnswer) {
+async function gradeQuestion(question, studentAnswer, examVersion = 1) {
   const qType = question.question_type;
   const maxPoints = Number(question.points || 0);
-  const studentConfig = typeof question.student_config_json === 'string'
+  const rawStudentConfig = typeof question.student_config_json === 'string'
     ? JSON.parse(question.student_config_json || '{}')
     : (question.student_config || {});
-  const gradingConfig = typeof question.grading_config_json === 'string'
+  const rawGradingConfig = typeof question.grading_config_json === 'string'
     ? JSON.parse(question.grading_config_json || '{}')
     : (question.grading_config || {});
+  const verKey = String(examVersion || 1);
+  const studentConfig = (rawStudentConfig.versions && rawStudentConfig.versions[verKey])
+    ? rawStudentConfig.versions[verKey]
+    : rawStudentConfig;
+  const gradingConfig = (rawGradingConfig.versions && rawGradingConfig.versions[verKey])
+    ? rawGradingConfig.versions[verKey]
+    : rawGradingConfig;
   const ans = studentAnswer || {};
 
   // ====================================================
@@ -1019,7 +1026,7 @@ async function gradeQuestion(question, studentAnswer) {
  * Grades an entire exam attempt across all questions and sections.
  * Returns { autoScore, totalScore, sectionScores, questionDetails, fullReport, needsManualReview }
  */
-async function gradeExamAttempt(questions, answersMap, manualScoreAdjust = 0) {
+async function gradeExamAttempt(questions, answersMap, manualScoreAdjust = 0, examVersion = 1) {
   let autoScore = 0;
   let needsManualReview = false;
   const sectionScores = {};
@@ -1028,7 +1035,7 @@ async function gradeExamAttempt(questions, answersMap, manualScoreAdjust = 0) {
 
   for (const q of questions) {
     const qAns = answersMap[q.id] || answersMap[String(q.id)] || {};
-    const qResult = await gradeQuestion(q, qAns);
+    const qResult = await gradeQuestion(q, qAns, examVersion);
 
     autoScore += qResult.score;
     if (qResult.needsManualReview) {

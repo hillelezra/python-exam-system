@@ -48,6 +48,57 @@ router.post('/test-python', async (req, res) => {
 });
 
 /**
+ * GET /api/admin/smtp-settings
+ * Returns the currently configured sender email settings.
+ */
+router.get('/smtp-settings', (req, res) => {
+  const getVal = (k) => {
+    const r = db.prepare('SELECT value FROM system_settings WHERE key = ?').get(k);
+    return r ? r.value : '';
+  };
+  const smtpUser = getVal('smtp_user') || process.env.SMTP_USER || '';
+  const smtpPass = getVal('smtp_pass') || process.env.SMTP_PASS || '';
+  const smtpHost = getVal('smtp_host') || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = getVal('smtp_port') || process.env.SMTP_PORT || '465';
+
+  res.json({
+    smtp_user: smtpUser,
+    smtp_host: smtpHost,
+    smtp_port: smtpPort,
+    has_password: Boolean(smtpPass && smtpPass.trim().length > 0)
+  });
+});
+
+/**
+ * POST /api/admin/smtp-settings
+ * Saves sender Gmail address and 16-char Google App Password into SQLite system_settings.
+ */
+router.post('/smtp-settings', (req, res) => {
+  const smtpUser = String(req.body.smtp_user || '').trim();
+  const smtpPass = String(req.body.smtp_pass || '').replace(/\s+/g, '');
+  const smtpHost = String(req.body.smtp_host || 'smtp.gmail.com').trim();
+  const smtpPort = String(req.body.smtp_port || '465').trim();
+
+  const upsert = db.prepare(`
+    INSERT INTO system_settings (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `);
+
+  upsert.run('smtp_user', smtpUser);
+  if (smtpPass || !req.body.keep_existing_password) {
+    upsert.run('smtp_pass', smtpPass);
+  }
+  upsert.run('smtp_host', smtpHost);
+  upsert.run('smtp_port', smtpPort);
+
+  res.json({
+    ok: true,
+    configured: Boolean(smtpUser && (smtpPass || req.body.keep_existing_password)),
+    message: 'הגדרות המייל השולח נשמרו בהצלחה!'
+  });
+});
+
+/**
  * Helper to auto-expire any active attempts for an exam whose timer has elapsed,
  * and return the formatted attempts list for that exam.
  */
@@ -67,7 +118,12 @@ async function getFormattedAttemptsForExam(examId) {
           .all(examId);
       }
       const savedAnswers = JSON.parse(att.answers_json || '{}');
-      const gradeResult = await gradeExamAttempt(questionsCache, savedAnswers, att.manual_score_adjust || 0);
+      const gradeResult = await gradeExamAttempt(
+        questionsCache,
+        savedAnswers,
+        att.manual_score_adjust || 0,
+        att.exam_version || 1
+      );
 
       db.prepare(`
         UPDATE attempts
@@ -97,6 +153,7 @@ async function getFormattedAttemptsForExam(examId) {
     .map((a) => ({
       id: a.id,
       exam_id: a.exam_id,
+      exam_version: a.exam_version || 1,
       student_name: a.student_name,
       student_id_number: a.student_id_number,
       student_email: a.student_email || '',
@@ -551,7 +608,12 @@ router.get('/attempts/:id', async (req, res) => {
   let gradingDetails = JSON.parse(attempt.grading_details_json || '{}');
   let sectionScores = JSON.parse(attempt.section_scores_json || '{}');
   if (Object.keys(gradingDetails).length === 0) {
-    const liveGrade = await gradeExamAttempt(questions, answers, attempt.manual_score_adjust || 0);
+    const liveGrade = await gradeExamAttempt(
+      questions,
+      answers,
+      attempt.manual_score_adjust || 0,
+      attempt.exam_version || 1
+    );
     gradingDetails = liveGrade.questionDetails;
     sectionScores = liveGrade.sectionScores;
   }

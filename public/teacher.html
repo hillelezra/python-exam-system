@@ -13,6 +13,7 @@
         <span>👨‍🏫 מאגר מבחנים בפייתון – ממשק מרצה</span>
       </div>
       <div style="display: flex; align-items: safe center; gap: 0.65rem;">
+        <button type="button" id="btn-open-smtp-settings" class="btn btn-outline btn-sm hidden">✉️ הגדרת מייל שולח</button>
         <button type="button" id="btn-open-python-tester" class="btn btn-outline btn-sm hidden">🐍 בדיקת Python</button>
         <a href="/" class="btn btn-outline btn-sm">מסך תלמיד</a>
         <button type="button" id="btn-admin-logout" class="btn btn-danger btn-sm hidden">התנתק</button>
@@ -360,6 +361,56 @@ else:
       </div>
       <button type="button" id="btn-run-py-test" class="btn btn-primary">▶️ הרץ קוד</button>
       <div id="py-test-output" style="margin-block-start: 1rem;"></div>
+    </div>
+  </dialog>
+
+  <!-- ==========================================
+       MODAL 5: SMTP EMAIL SENDER CONFIGURATION
+       ========================================== -->
+  <dialog id="dialog-smtp-settings" aria-labelledby="dialog-smtp-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h1 id="dialog-smtp-title">✉️ הגדרת מייל שולח (לשליחת דוח מבחן לתלמידים)</h1>
+        <form method="dialog">
+          <button value="close" class="btn btn-outline btn-sm">✕ סגור</button>
+        </form>
+      </div>
+
+      <div class="alert alert-info" style="font-size: 0.88rem; line-height: 1.55;">
+        <strong>כיצד להגדיר שליחת מייל אוטומטית מ-Gmail ב-3 צעדים פשוטים:</strong>
+        <ol style="margin: 0.4rem 0 0; padding-inline-start: 1.25rem;">
+          <li>היכנסו לחשבון הגוגל שלכם &larr; <strong>ניהול חשבון Google</strong> &larr; לשונית <strong>אבטחה (Security)</strong>.</li>
+          <li>ודאו ש<strong>אימות דו-שלבי (2-Step Verification)</strong> מופעל, וחפשו בשורת החיפוש למעלה: <strong>סיסמאות לאפליקציות (App Passwords)</strong>.</li>
+          <li>צרו סיסמה חדשה בשם <code>Python Exam</code>, העתיקו את <strong>הקוד בן 16 האותיות</strong> שגוגל מייצרת והדביקו אותו למטה.</li>
+        </ol>
+      </div>
+
+      <form id="form-smtp-settings">
+        <div class="form-group">
+          <label class="form-label" for="input-smtp-user">כתובת ה-Gmail שממנה יישלחו הדוחות:</label>
+          <input
+            type="email"
+            id="input-smtp-user"
+            class="form-control input-ltr"
+            placeholder="your.email@gmail.com"
+            required
+          >
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="input-smtp-pass">סיסמת אפליקציה של גוגל (16 תווים):</label>
+          <input
+            type="password"
+            id="input-smtp-pass"
+            class="form-control input-ltr"
+            placeholder="xxxx xxxx xxxx xxxx"
+          >
+          <div id="smtp-pass-hint" style="font-size: 0.8rem; color: var(--text-muted); margin-block-start: 0.25rem;"></div>
+        </div>
+        <div id="smtp-save-status" class="alert hidden"></div>
+        <div class="dialog-actions">
+          <button type="submit" class="btn btn-primary">💾 שמור הגדרות מייל</button>
+        </div>
+      </form>
     </div>
   </dialog>
 

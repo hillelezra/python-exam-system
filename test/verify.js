@@ -62,6 +62,13 @@ async function runVerification() {
   const server = app.listen(0);
   const port = server.address().port;
   const baseUrl = `http://127.0.0.1:${port}`;
+  const { db } = require('../db/database');
+  const cleanTestAttempts = () => {
+    db.prepare(
+      "DELETE FROM attempts WHERE student_id_number IN ('999111222', '888777666', '888777662', '888777663', '888777664')"
+    ).run();
+  };
+  cleanTestAttempts();
 
   try {
     // 2. Verify public exam metadata (direct link without entry code)
@@ -172,14 +179,47 @@ async function runVerification() {
     const startG9 = await requestJson(baseUrl, 'POST', `/api/exams/${grade9Exam.id}/start`, {
       studentName: 'תלמיד כיתה ט',
       studentIdNumber: '888777666',
-      studentEmail: 'student9@example.com'
+      studentEmail: 'student9@example.com',
+      forceVersion: 1
     });
     assert.strictEqual(startG9.status, 200);
+    assert.strictEqual(startG9.data.examVersion, 1);
     assert.strictEqual(startG9.data.questions.length, 7);
 
     const g9Q = {};
     for (const q of startG9.data.questions) {
       g9Q[q.order_index] = q;
+    }
+
+    // Verify Question 5.1..5.3 and 6.1..6.3 are all string loops (using text = "..." or word = "...") and NOT list loops
+    for (const qNum of [5, 6]) {
+      for (const item of g9Q[qNum].student_config.items) {
+        const combinedSource = item.code || (item.options || []).map((o) => o.text).join('\n');
+        assert.strictEqual(
+          combinedSource.includes('text = "') ||
+            combinedSource.includes('word = "') ||
+            combinedSource.includes('sentence = "'),
+          true,
+          `Question ${item.label} must iterate over a string`
+        );
+        assert.strictEqual(
+          combinedSource.includes('numbers = [') || combinedSource.includes('vals = ['),
+          false,
+          `Question ${item.label} must not iterate over a list`
+        );
+      }
+    }
+
+    // Verify versions 2, 3, and 4 also load distinct parameterized questions
+    for (const ver of [2, 3, 4]) {
+      const verRes = await requestJson(baseUrl, 'POST', `/api/exams/${grade9Exam.id}/start`, {
+        studentName: `תלמיד גרסה ${ver}`,
+        studentIdNumber: `88877766${ver}`,
+        forceVersion: ver
+      });
+      assert.strictEqual(verRes.status, 200);
+      assert.strictEqual(verRes.data.examVersion, ver);
+      assert.strictEqual(verRes.data.questions.length, 7);
     }
 
     // Verify Question 7 blanks have 4 inline dropdown options each
@@ -283,12 +323,9 @@ async function runVerification() {
     assert.strictEqual(String(pdfReportRes.data).includes('100'), true);
     console.log('✅ Inline 4-option code completion, Grade 9 exam (100/100), and PDF/Email report verified!');
 
-    // Clean up test attempts
-    const { db } = require('../db/database');
-    db.prepare("DELETE FROM attempts WHERE student_id_number IN ('999111222', '888777666')").run();
-
     console.log('🎉 ALL VERIFICATION TESTS PASSED SUCCESSFULLY!');
   } finally {
+    cleanTestAttempts();
     server.close();
   }
 }

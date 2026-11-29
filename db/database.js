@@ -40,6 +40,7 @@ function initDb() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       exam_id INTEGER NOT NULL,
       session_id INTEGER DEFAULT NULL,
+      exam_version INTEGER NOT NULL DEFAULT 1,
       student_name TEXT NOT NULL,
       student_id_number TEXT NOT NULL,
       student_email TEXT DEFAULT '',
@@ -69,6 +70,11 @@ function initDb() {
       FOREIGN KEY (attempt_id) REFERENCES attempts(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT ''
+    );
+
     CREATE INDEX IF NOT EXISTS idx_questions_exam ON questions(exam_id, order_index);
     CREATE INDEX IF NOT EXISTS idx_attempts_exam ON attempts(exam_id);
     CREATE INDEX IF NOT EXISTS idx_attempts_exam_student ON attempts(exam_id, student_id_number);
@@ -83,6 +89,9 @@ function initDb() {
   const attemptCols = db.prepare("PRAGMA table_info('attempts')").all();
   if (!attemptCols.some((c) => c.name === 'student_email')) {
     db.exec("ALTER TABLE attempts ADD COLUMN student_email TEXT DEFAULT '';");
+  }
+  if (!attemptCols.some((c) => c.name === 'exam_version')) {
+    db.exec('ALTER TABLE attempts ADD COLUMN exam_version INTEGER NOT NULL DEFAULT 1;');
   }
   const sessionCol = attemptCols.find((c) => c.name === 'session_id');
   if (sessionCol && sessionCol.notnull === 1) {
