@@ -375,6 +375,94 @@ pre.code-pre code {
   font-size: 0.85rem;
 }
 
+/* Interactive inline dropdown select inside Python code completion lines */
+.inline-code-select {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #1d4ed8;
+  border: 2px solid #60a5fa;
+  border-radius: 6px;
+  padding-block: 0.12rem;
+  padding-inline: 0.45rem;
+  margin-inline: 0.18rem;
+  cursor: pointer;
+  direction: ltr;
+  text-align: left;
+  vertical-align: baseline;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.inline-code-select:hover,
+.inline-code-select:focus {
+  background-color: #2563eb;
+  border-color: #93c5fd;
+  outline: 2px solid #93c5fd;
+}
+
+.inline-code-select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.inline-code-input {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #1e293b;
+  border: 2px solid #60a5fa;
+  border-radius: 6px;
+  padding-block: 0.12rem;
+  padding-inline: 0.45rem;
+  margin-inline: 0.18rem;
+  inline-size: 110px;
+  direction: ltr;
+  text-align: left;
+}
+
+/* Print / Save-as-PDF Stylesheet */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .topbar,
+  .no-print,
+  #btn-new-student-session,
+  #report-action-toolbar {
+    display: none !important;
+  }
+  .container {
+    max-inline-size: 100% !important;
+    padding: 0 !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    break-inside: avoid;
+  }
+  .code-block-wrapper {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #94a3b8 !important;
+  }
+  .code-block-header {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+  }
+  pre.code-pre,
+  pre.code-pre code,
+  .line-code-text {
+    color: #0f172a !important;
+  }
+}
+
 /* Alerts & Banners */
 .alert {
   padding-block: 0.85rem;

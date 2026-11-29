@@ -99,6 +99,7 @@ async function getFormattedAttemptsForExam(examId) {
       exam_id: a.exam_id,
       student_name: a.student_name,
       student_id_number: a.student_id_number,
+      student_email: a.student_email || '',
       status: a.status,
       started_at: a.started_at,
       expires_at: a.expires_at,

@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { db } = require('../db/database');
 const { gradeExamAttempt } = require('../utils/grader');
+const { buildPrintableReportHtml, sendReportEmailIfConfigured } = require('../utils/reportGenerator');
 
 const router = express.Router();
 
@@ -136,6 +137,7 @@ router.post('/exams/:examId/start', async (req, res) => {
     const examId = parseInt(req.params.examId, 10);
     const studentName = String(req.body.studentName || '').trim();
     const studentIdNumber = String(req.body.studentIdNumber || '').trim();
+    const studentEmail = String(req.body.studentEmail || '').trim();
 
     if (!studentName || !studentIdNumber) {
       return res.status(400).json({ error: 'יש להזין שם מלא ותעודת זהות.' });
@@ -220,11 +222,11 @@ router.post('/exams/:examId/start', async (req, res) => {
     const info = db
       .prepare(`
         INSERT INTO attempts (
-          exam_id, session_id, student_name, student_id_number,
+          exam_id, session_id, student_name, student_id_number, student_email,
           attempt_token, status, started_at, expires_at, answers_json
-        ) VALUES (?, NULL, ?, ?, ?, 'active', ?, ?, '{}')
+        ) VALUES (?, NULL, ?, ?, ?, ?, 'active', ?, ?, '{}')
       `)
-      .run(exam.id, studentName, studentIdNumber, token, now, expiresAt);
+      .run(exam.id, studentName, studentIdNumber, studentEmail, token, now, expiresAt);
 
     const attemptId = info.lastInsertRowid;
     const questions = db
@@ -239,6 +241,7 @@ router.post('/exams/:examId/start', async (req, res) => {
       locked: false,
       studentName,
       studentIdNumber,
+      studentEmail,
       startedAt: now,
       expiresAt,
       remainingSeconds: Math.floor(durationMs / 1000),
@@ -521,22 +524,89 @@ router.post('/attempts/:id/submit', loadStudentAttempt, async (req, res) => {
       attempt.id
     );
 
-    const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(attempt.exam_id);
+    const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(attempt.exam_id);
+    const examObj = examRow
+      ? { ...examRow, sections: JSON.parse(examRow.sections_json || '[]') }
+      : null;
+
+    const updatedAttempt = db.prepare('SELECT * FROM attempts WHERE id = ?').get(attempt.id);
+
+    // Attempt automatic email delivery if student provided an email and SMTP is configured
+    let emailStatus = null;
+    if (updatedAttempt.student_email) {
+      emailStatus = await sendReportEmailIfConfigured(examObj, updatedAttempt, gradeResult.fullReport || []);
+    }
 
     res.json({
       status: finalStatus,
       locked: true,
       submitted_at: now,
+      student_email: updatedAttempt.student_email || '',
+      email_status: emailStatus,
       total_score: gradeResult.totalScore,
       auto_score: gradeResult.autoScore,
       needs_manual_review: gradeResult.needsManualReview,
       section_scores: gradeResult.sectionScores,
-      sections: exam ? JSON.parse(exam.sections_json || '[]') : [],
+      sections: examObj ? examObj.sections : [],
       full_report: gradeResult.fullReport || []
     });
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בהגשת המבחן: ' + err.message });
   }
+});
+
+/**
+ * GET /api/attempts/:id/report-pdf
+ * Opens a print-ready A4 PDF view (or downloads standalone HTML report if ?download=1) for a finalized attempt.
+ */
+router.get('/attempts/:id/report-pdf', loadStudentAttempt, (req, res) => {
+  const attempt = req.attempt;
+  if (attempt.status !== 'submitted' && attempt.status !== 'expired') {
+    return res.status(403).send('דוח המבחן זמין רק לאחר הגשת המבחן.');
+  }
+
+  const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(attempt.exam_id);
+  const examObj = examRow
+    ? { ...examRow, sections: JSON.parse(examRow.sections_json || '[]') }
+    : null;
+  const fullReport = extractFullReportFromDetails(attempt.grading_details_json);
+  const isDownload = req.query.download === '1';
+  const htmlDoc = buildPrintableReportHtml(examObj, attempt, fullReport, !isDownload);
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (isDownload) {
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="exam-report-${attempt.student_id_number}.html"`
+    );
+  }
+  res.send(htmlDoc);
+});
+
+/**
+ * POST /api/attempts/:id/email-report
+ * Sends (or re-sends) the finalized exam report to the student's email address.
+ */
+router.post('/attempts/:id/email-report', loadStudentAttempt, async (req, res) => {
+  const attempt = req.attempt;
+  if (attempt.status !== 'submitted' && attempt.status !== 'expired') {
+    return res.status(403).json({ error: 'ניתן לשלוח דוח רק לאחר הגשת המבחן.' });
+  }
+
+  const targetEmail = String(req.body.email || attempt.student_email || '').trim();
+  if (targetEmail && targetEmail !== attempt.student_email) {
+    db.prepare('UPDATE attempts SET student_email = ? WHERE id = ?').run(targetEmail, attempt.id);
+    attempt.student_email = targetEmail;
+  }
+
+  const examRow = db.prepare('SELECT * FROM exams WHERE id = ?').get(attempt.exam_id);
+  const examObj = examRow
+    ? { ...examRow, sections: JSON.parse(examRow.sections_json || '[]') }
+    : null;
+  const fullReport = extractFullReportFromDetails(attempt.grading_details_json);
+
+  const emailRes = await sendReportEmailIfConfigured(examObj, attempt, fullReport, targetEmail);
+  res.json(emailRes);
 });
 
 module.exports = router;

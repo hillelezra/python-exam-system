@@ -676,12 +676,48 @@ function getGrade9ExamData() {
           { line: 10, code: 'print([השלמה 6](selected))' }
         ],
         blanks: [
-          { id: 'b1', number: 1, label: 'השלמה 1 (שורה 3: for i in ___(6):)', points: 1.67 },
-          { id: 'b2', number: 2, label: 'השלמה 2 (שורה 5: students.___(name))', points: 1.67 },
-          { id: 'b3', number: 3, label: 'השלמה 3 (שורה 6: for s in ___:)', points: 1.67 },
-          { id: 'b4', number: 4, label: 'השלמה 4 (שורה 7: if s[0] == "A" ___ len(s)...)', points: 1.67 },
-          { id: 'b5', number: 5, label: 'השלמה 5 (שורה 7: len(s) % 2 ___ 0:)', points: 1.66 },
-          { id: 'b6', number: 6, label: 'השלמה 6 (שורה 10: print(___(selected)))', points: 1.66 }
+          {
+            id: 'b1',
+            number: 1,
+            label: 'השלמה 1',
+            points: 1.67,
+            options: ['range', 'len', 'list', 'input']
+          },
+          {
+            id: 'b2',
+            number: 2,
+            label: 'השלמה 2',
+            points: 1.67,
+            options: ['append', 'insert', 'add', 'pop']
+          },
+          {
+            id: 'b3',
+            number: 3,
+            label: 'השלמה 3',
+            points: 1.67,
+            options: ['students', 'selected', 'name', 'range(6)']
+          },
+          {
+            id: 'b4',
+            number: 4,
+            label: 'השלמה 4',
+            points: 1.67,
+            options: ['and', 'or', 'not', 'in']
+          },
+          {
+            id: 'b5',
+            number: 5,
+            label: 'השלמה 5',
+            points: 1.66,
+            options: ['==', '!=', '=', '//']
+          },
+          {
+            id: 'b6',
+            number: 6,
+            label: 'השלמה 6',
+            points: 1.66,
+            options: ['len', 'count', 'sum', 'max']
+          }
         ]
       },
       grading_config: {

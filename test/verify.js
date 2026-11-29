@@ -171,7 +171,8 @@ async function runVerification() {
 
     const startG9 = await requestJson(baseUrl, 'POST', `/api/exams/${grade9Exam.id}/start`, {
       studentName: 'תלמיד כיתה ט',
-      studentIdNumber: '888777666'
+      studentIdNumber: '888777666',
+      studentEmail: 'student9@example.com'
     });
     assert.strictEqual(startG9.status, 200);
     assert.strictEqual(startG9.data.questions.length, 7);
@@ -179,6 +180,12 @@ async function runVerification() {
     const g9Q = {};
     for (const q of startG9.data.questions) {
       g9Q[q.order_index] = q;
+    }
+
+    // Verify Question 7 blanks have 4 inline dropdown options each
+    assert.strictEqual(g9Q[7].student_config.blanks.length, 6);
+    for (const b of g9Q[7].student_config.blanks) {
+      assert.strictEqual(Array.isArray(b.options) && b.options.length === 4, true, 'Each blank must have 4 options for inline dropdown');
     }
 
     // Answer ONLY 5 out of 8 items in Q1..Q4, ONLY 2 out of 3 in Q5..Q6, and all 6 blanks in Q7 -> should score 100/100!
@@ -257,8 +264,18 @@ async function runVerification() {
       { 'x-attempt-token': startG9.data.attemptToken }
     );
     assert.strictEqual(submitG9.status, 200);
-    assert.strictEqual(submitG9.data.total_score, 100, 'Grade 9 exam with 6/8 chosen items should score 100/100');
-    console.log('✅ Grade 9 Python Final Exam ("מבחן מסכם בשפת Python – כיתה ט\'") verified: 100/100 with 6-of-8 choice!');
+    assert.strictEqual(submitG9.data.total_score, 100, 'Grade 9 exam with 5/8 and 2/3 chosen items should score 100/100');
+
+    // Verify PDF/Print report generation endpoint
+    const pdfReportRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/attempts/${startG9.data.attemptId}/report-pdf?token=${encodeURIComponent(startG9.data.attemptToken)}`
+    );
+    assert.strictEqual(pdfReportRes.status, 200);
+    assert.strictEqual(String(pdfReportRes.data).includes('student9@example.com'), true);
+    assert.strictEqual(String(pdfReportRes.data).includes('100'), true);
+    console.log('✅ Inline 4-option code completion, Grade 9 exam (100/100), and PDF/Email report verified!');
 
     // Clean up test attempts
     const { db } = require('../db/database');

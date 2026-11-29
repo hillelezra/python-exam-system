@@ -37,6 +37,7 @@
   const selectPublicExam = document.getElementById('select-public-exam');
   const inputStudentName = document.getElementById('input-student-name');
   const inputStudentId = document.getElementById('input-student-id');
+  const inputStudentEmail = document.getElementById('input-student-email');
   const loginErrorBox = document.getElementById('login-error-box');
   const questionsContainer = document.getElementById('exam-questions-container');
   const dialogConfirmSubmit = document.getElementById('dialog-confirm-submit');
@@ -620,55 +621,60 @@
         .join('');
     }
 
-    // 5. code_completion
+    // 5. code_completion (השלמה בתוך תיבה משובצת ישירות על שורת הקוד עצמה עם תפריט 4 אפשרויות!)
     else if (q.question_type === 'code_completion') {
-      const numberedHtml = renderNumberedLinesBlock(cfg.numberedLines || [], 'השלימו את המקומות החסרים בקוד');
       const blanks = cfg.blanks || [];
       const blanksAns = qAns.blanks || {};
+      const blankByNumber = {};
+      for (const b of blanks) {
+        blankByNumber[Number(b.number)] = b;
+      }
 
-      const blanksHtml = blanks
-        .map((b) => {
-          const val = blanksAns[b.id] !== undefined ? blanksAns[b.id] : '';
-          if (Array.isArray(b.options) && b.options.length > 0) {
-            const optsHtml = b.options
-              .map((opt) => `<option value="${escapeHtml(opt)}" ${val === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
-              .join('');
-            return `
-              <div class="form-group" style="background: var(--bg-subtle); padding: 0.85rem; border-radius: var(--radius-sm); margin-block-end: 0;">
-                <label class="form-label">
-                  <span class="blank-pill">השלמה ${Number(b.number)}</span>
-                  <span style="margin-inline-start: 0.4rem;">${escapeHtml(b.label)}</span>
-                </label>
-                <select class="form-control input-ltr ans-blank" data-qid="${q.id}" data-blankid="${escapeHtml(b.id)}">
-                  <option value="">-- בחרו השלמה --</option>
-                  ${optsHtml}
-                </select>
-              </div>
-            `;
-          }
+      const renderInlineBlankControl = (num) => {
+        const b = blankByNumber[Number(num)] || { id: 'b' + num, number: num, options: [] };
+        const val = blanksAns[b.id] !== undefined ? String(blanksAns[b.id]) : '';
+        if (Array.isArray(b.options) && b.options.length > 0) {
+          const optsHtml = b.options
+            .map((opt) => {
+              const optStr = String(opt);
+              const selected = val === optStr ? 'selected' : '';
+              return `<option value="${escapeHtml(optStr)}" ${selected}>${escapeHtml(optStr)}</option>`;
+            })
+            .join('');
+          return `<select class="inline-code-select ans-blank" data-qid="${q.id}" data-blankid="${escapeHtml(b.id)}" aria-label="השלמה ${Number(num)}"><option value="">[השלמה ${Number(num)} ▾]</option>${optsHtml}</select>`;
+        }
+        return `<input type="text" class="inline-code-input ans-blank" data-qid="${q.id}" data-blankid="${escapeHtml(b.id)}" placeholder="השלמה ${Number(num)}" value="${escapeHtml(val)}">`;
+      };
+
+      const numberedLines = cfg.numberedLines || [];
+      const linesHtml = numberedLines
+        .map((item) => {
+          const escapedLine = escapeHtml(item.code);
+          const withInlineControls = escapedLine.replace(/\[השלמה\s*(\d+)\]/g, (_, numStr) =>
+            renderInlineBlankControl(parseInt(numStr, 10))
+          );
           return `
-            <div class="form-group" style="background: var(--bg-subtle); padding: 0.85rem; border-radius: var(--radius-sm); margin-block-end: 0;">
-              <label class="form-label">
-                <span class="blank-pill">השלמה ${Number(b.number)}</span>
-                <span style="margin-inline-start: 0.4rem;">${escapeHtml(b.label)}</span>
-                <span style="color: var(--text-muted); font-weight: 400; font-size: 0.82rem;">(${b.points} נק')</span>
-              </label>
-              <input
-                type="text"
-                class="form-control input-ltr ans-blank"
-                data-qid="${q.id}"
-                data-blankid="${escapeHtml(b.id)}"
-                placeholder="הקלידו את ההשלמה..."
-                value="${escapeHtml(val)}"
-              >
-            </div>
+            <li class="numbered-code-line" style="padding-block: 0.22rem;">
+              <span class="line-num-badge">(${Number(item.line)})</span>
+              <span class="line-code-text">${withInlineControls}</span>
+            </li>
           `;
         })
         .join('');
 
       bodyHtml = `
-        ${numberedHtml}
-        <div class="grid-2" style="margin-block-start: 1rem;">${blanksHtml}</div>
+        <div class="alert alert-info" style="font-size: 0.88rem; padding: 0.55rem 0.85rem; margin-block-end: 0.65rem;">
+          💡 <strong>הנחיה:</strong> לחצו ישירות על כל תיבת <strong>[השלמה ▾]</strong> בתוך הקוד למטה ובחרו את ההשלמה הנכונה מתוך 4 האפשרויות שבתפריט.
+        </div>
+        <div class="code-block-wrapper" dir="ltr" lang="en">
+          <div class="code-block-header">
+            <span>Python 3 – השלימו ישירות בתוך תיבות הקוד</span>
+            <span>Interactive Code</span>
+          </div>
+          <ol class="numbered-code-list" tabindex="0" role="region" aria-label="השלמת קוד">
+            ${linesHtml}
+          </ol>
+        </div>
       `;
     }
 
@@ -1131,7 +1137,19 @@
     document.getElementById('submitted-heading').textContent = isExpired
       ? 'זמן המבחן הסתיים – ציון סופי ודוח פתרונות'
       : 'המבחן הוגש – ציון סופי ודוח פתרונות מלא';
-    document.getElementById('submitted-subtitle').textContent = `תלמיד/ה: ${state.studentName || data.studentName || ''} (${state.studentIdNumber || data.studentIdNumber || ''})`;
+    const emailPart = (state.studentEmail || data.student_email)
+      ? ` • אימייל: ${state.studentEmail || data.student_email}`
+      : '';
+    document.getElementById('submitted-subtitle').textContent = `תלמיד/ה: ${state.studentName || data.studentName || ''} (${state.studentIdNumber || data.studentIdNumber || ''})${emailPart}`;
+
+    const emailStatusBox = document.getElementById('email-report-status-box');
+    if (data.email_status && data.email_status.sent) {
+      emailStatusBox.className = 'alert alert-success';
+      emailStatusBox.textContent = '✉️ ' + data.email_status.message;
+      emailStatusBox.classList.remove('hidden');
+    } else {
+      emailStatusBox.classList.add('hidden');
+    }
 
     const sections = (data.sections || (state.exam && state.exam.sections) || []);
     const secScores = data.section_scores || {};
@@ -1351,6 +1369,7 @@
     const targetExamId = state.examId || 1;
     const studentName = inputStudentName.value.trim();
     const studentIdNumber = inputStudentId.value.trim();
+    const studentEmail = inputStudentEmail ? inputStudentEmail.value.trim() : '';
 
     if (!studentName || !studentIdNumber) {
       showLoginError('יש למלא שם מלא ותעודת זהות.');
@@ -1363,7 +1382,7 @@
       const res = await fetch(`/api/exams/${encodeURIComponent(targetExamId)}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName, studentIdNumber })
+        body: JSON.stringify({ studentName, studentIdNumber, studentEmail })
       });
       const data = await res.json();
 
@@ -1432,6 +1451,65 @@
   document.getElementById('btn-check-reopen-status').addEventListener('click', checkIfReopenedByTeacher);
   document.getElementById('btn-resume-after-reopen').addEventListener('click', async () => {
     await refreshAttemptState(true);
+  });
+
+  document.getElementById('btn-download-pdf-report').addEventListener('click', () => {
+    if (state.attemptId && state.attemptToken) {
+      window.open(
+        `/api/attempts/${state.attemptId}/report-pdf?token=${encodeURIComponent(state.attemptToken)}`,
+        '_blank'
+      );
+    } else {
+      window.print();
+    }
+  });
+
+  document.getElementById('btn-download-html-report').addEventListener('click', () => {
+    if (state.attemptId && state.attemptToken) {
+      window.open(
+        `/api/attempts/${state.attemptId}/report-pdf?token=${encodeURIComponent(state.attemptToken)}&download=1`,
+        '_blank'
+      );
+    }
+  });
+
+  document.getElementById('btn-email-report').addEventListener('click', async () => {
+    if (!state.attemptId || !state.attemptToken) return;
+    const defaultEmail = (inputStudentEmail && inputStudentEmail.value.trim()) || state.studentEmail || '';
+    const email = prompt('הזינו את כתובת האימייל לשליחת דוח המבחן המלא:', defaultEmail);
+    if (!email) return;
+
+    const statusBox = document.getElementById('email-report-status-box');
+    statusBox.className = 'alert alert-info';
+    statusBox.textContent = 'שולח את דוח המבחן למייל...';
+    statusBox.classList.remove('hidden');
+
+    try {
+      const res = await fetch(`/api/attempts/${state.attemptId}/email-report`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-attempt-token': state.attemptToken
+        },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (data.sent) {
+        statusBox.className = 'alert alert-success';
+        statusBox.textContent = '✅ ' + data.message;
+      } else {
+        // Fallback: open mail client with score summary & download the report file automatically
+        statusBox.className = 'alert alert-warning';
+        statusBox.textContent = `ℹ️ ${data.reason || 'פותח תוכנת דוא"ל ומוריד את קובץ הדוח המלא...'}`;
+        window.open(
+          `/api/attempts/${state.attemptId}/report-pdf?token=${encodeURIComponent(state.attemptToken)}&download=1`,
+          '_blank'
+        );
+      }
+    } catch (_) {
+      statusBox.className = 'alert alert-danger';
+      statusBox.textContent = 'שגיאה בשליחת הדוח.';
+    }
   });
 
   document.getElementById('btn-new-student-session').addEventListener('click', () => {

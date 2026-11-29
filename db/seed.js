@@ -583,11 +583,11 @@ function getDefaultExamData() {
           { line: 11, code: 'print(ret_txt)' }
         ],
         blanks: [
-          { id: 'b1', number: 1, label: 'השלמה 1 (שורה 5: while i < len(___))', points: 2 },
-          { id: 'b2', number: 2, label: 'השלמה 2 (שורה 6: msg[i : i + ___])', points: 2 },
-          { id: 'b3', number: 3, label: 'השלמה 3 (שורה 7: ___.append(txt))', points: 2 },
-          { id: 'b4', number: 4, label: 'השלמה 4 (שורה 8: i += ___)', points: 2 },
-          { id: 'b5', number: 5, label: 'השלמה 5 (שורה 10: ___.join(lst1))', points: 2 }
+          { id: 'b1', number: 1, label: 'השלמה 1', points: 2, options: ['msg', 'lst1', 'size', 'txt'] },
+          { id: 'b2', number: 2, label: 'השלמה 2', points: 2, options: ['size', '1', 'len(msg)', 'i'] },
+          { id: 'b3', number: 3, label: 'השלמה 3', points: 2, options: ['lst1', 'msg', 'ret_txt', 'size'] },
+          { id: 'b4', number: 4, label: 'השלמה 4', points: 2, options: ['size', '1', 'len(txt)', '0'] },
+          { id: 'b5', number: 5, label: 'השלמה 5', points: 2, options: ['delimiter', 'msg', 'txt', 'size'] }
         ]
       },
       grading_config: {

@@ -42,6 +42,7 @@ function initDb() {
       session_id INTEGER DEFAULT NULL,
       student_name TEXT NOT NULL,
       student_id_number TEXT NOT NULL,
+      student_email TEXT DEFAULT '',
       attempt_token TEXT NOT NULL UNIQUE,
       status TEXT NOT NULL DEFAULT 'active',
       started_at INTEGER NOT NULL,
@@ -80,6 +81,9 @@ function initDb() {
   }
 
   const attemptCols = db.prepare("PRAGMA table_info('attempts')").all();
+  if (!attemptCols.some((c) => c.name === 'student_email')) {
+    db.exec("ALTER TABLE attempts ADD COLUMN student_email TEXT DEFAULT '';");
+  }
   const sessionCol = attemptCols.find((c) => c.name === 'session_id');
   if (sessionCol && sessionCol.notnull === 1) {
     // Migrate attempts table so session_id is nullable and has no foreign key requirement on class_sessions

@@ -608,8 +608,8 @@
         document.getElementById('edit-q-code').value ||
         `msg = input()\nsize = int(input())\nlst1 = []\ni = 0\nwhile i < len([השלמה 1]):\n    txt = msg[i : i + [השלמה 2]]\n    lst1.append(txt)\n    i += size`;
       builderState.blanks = [
-        { id: 'b1', number: 1, label: 'השלמה 1', answer: 'msg', optionsText: '', explanation: 'אורך המחרוזת הנקלטת msg' },
-        { id: 'b2', number: 2, label: 'השלמה 2', answer: 'size', optionsText: '', explanation: 'חיתוך מקטע באורך size' }
+        { id: 'b1', number: 1, label: 'השלמה 1', answer: 'msg', optionsText: 'msg | lst1 | size | txt', explanation: 'אורך המחרוזת הנקלטת msg' },
+        { id: 'b2', number: 2, label: 'השלמה 2', answer: 'size', optionsText: 'size | 1 | len(msg) | i', explanation: 'חיתוך מקטע באורך size' }
       ];
     } else if (qType === 'bug_fix') {
       document.getElementById('edit-q-code').value =

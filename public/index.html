@@ -68,6 +68,17 @@
           >
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="input-student-email">כתובת אימייל (לקבלת דוח המבחן והפתרונות):</label>
+          <input
+            type="email"
+            id="input-student-email"
+            class="form-control input-ltr"
+            autocomplete="email"
+            placeholder="student@example.com"
+          >
+        </div>
+
         <div style="font-size: 0.84rem; color: var(--text-secondary); background: var(--bg-subtle); padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); margin-block-end: 1.1rem;">
           🔒 המבחן מתבצע <strong>במסך מלא</strong>. יציאה ממסך מלא או מעבר לחלון אחר ינעלו את המבחן מיד.
         </div>
@@ -134,10 +145,23 @@
             <h1 id="submitted-heading" style="margin: 0; font-size: 1.5rem;">המבחן הוגש – דוח ציון ותשובות</h1>
             <p id="submitted-subtitle" style="color: var(--text-secondary); margin-block: 0.25rem 0;"></p>
           </div>
-          <button type="button" id="btn-new-student-session" class="btn btn-outline btn-sm">
-            🔄 יציאה למסך הראשי (תלמיד חדש)
-          </button>
+          <div id="report-action-toolbar" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" id="btn-download-pdf-report" class="btn btn-primary btn-sm">
+              📄 הורד / שמור דוח כ-PDF
+            </button>
+            <button type="button" id="btn-download-html-report" class="btn btn-outline btn-sm">
+              📥 הורד קובץ דוח למחשב
+            </button>
+            <button type="button" id="btn-email-report" class="btn btn-outline btn-sm">
+              ✉️ שלח דוח למייל
+            </button>
+            <button type="button" id="btn-new-student-session" class="btn btn-outline btn-sm">
+              🔄 תלמיד חדש
+            </button>
+          </div>
         </div>
+
+        <div id="email-report-status-box" class="alert alert-info hidden" style="margin-block-start: 1rem;"></div>
 
         <div id="submitted-score-summary" style="margin-block-start: 1.25rem;"></div>
       </div>
