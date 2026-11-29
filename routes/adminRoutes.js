@@ -164,6 +164,8 @@ async function getFormattedAttemptsForExam(examId) {
       remainingSeconds: a.status === 'active' ? Math.max(0, Math.floor((a.expires_at - now) / 1000)) : 0,
       violations_count: a.violations_count,
       disqualification_reason: a.disqualification_reason,
+      extension_requested: Boolean(a.extension_requested),
+      extension_granted_minutes: Number(a.extension_granted_minutes || 0),
       auto_score: a.auto_score,
       total_score: a.total_score,
       section_scores: JSON.parse(a.section_scores_json || '{}')
@@ -668,6 +670,50 @@ router.post('/attempts/:id/reopen', (req, res) => {
     status: 'active',
     expires_at: newExpiresAt,
     message: `המבחן של ${attempt.student_name} נפתח מחדש.`
+  });
+});
+
+/**
+ * POST /api/admin/attempts/:id/grant-extension
+ * Teacher approves a time extension (adds extraMinutes to student's timer) or dismisses the request.
+ */
+router.post('/attempts/:id/grant-extension', (req, res) => {
+  const attemptId = parseInt(req.params.id, 10);
+  const attempt = db.prepare('SELECT * FROM attempts WHERE id = ?').get(attemptId);
+  if (!attempt) {
+    return res.status(404).json({ error: 'ניסיון המבחן לא נמצא.' });
+  }
+
+  if (req.body && req.body.dismiss) {
+    db.prepare('UPDATE attempts SET extension_requested = 0 WHERE id = ?').run(attemptId);
+    return res.json({
+      ok: true,
+      dismissed: true,
+      message: `בקשת הארכת הזמן של ${attempt.student_name} נדחתה.`
+    });
+  }
+
+  const extraMinutes = Math.max(1, Math.min(180, Number(req.body.extraMinutes || 10)));
+  const now = Date.now();
+  const baseTime = attempt.expires_at > now ? attempt.expires_at : now;
+  const newExpiresAt = baseTime + extraMinutes * 60 * 1000;
+  const newStatus = attempt.status === 'expired' ? 'active' : attempt.status;
+
+  db.prepare(`
+    UPDATE attempts
+    SET status = ?,
+        expires_at = ?,
+        extension_requested = 0,
+        extension_granted_minutes = COALESCE(extension_granted_minutes, 0) + ?
+    WHERE id = ?
+  `).run(newStatus, newExpiresAt, extraMinutes, attemptId);
+
+  res.json({
+    ok: true,
+    status: newStatus,
+    expires_at: newExpiresAt,
+    extraMinutes,
+    message: `נוספו ${extraMinutes} דקות לזמן המבחן של ${attempt.student_name}!`
   });
 });
 

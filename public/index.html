@@ -13,10 +13,14 @@
         <span>🐍 מבחן בפייתון</span>
         <span id="header-exam-badge" class="brand-badge hidden"></span>
       </div>
-      <div id="exam-active-hud" class="hidden" style="display: flex; align-items: safe center; gap: 1rem;">
+      <div id="exam-active-hud" class="hidden" style="display: flex; align-items: safe center; gap: 0.75rem; flex-wrap: wrap;">
         <span id="hud-student-name" style="font-weight: 600; font-size: 0.92rem;"></span>
         <span id="hud-save-indicator" style="font-size: 0.82rem; color: var(--text-muted);">נשמר אוטומטית</span>
         <div id="hud-timer" class="timer-box" aria-live="polite">40:00</div>
+        <button type="button" id="btn-request-extension" class="btn btn-outline btn-sm" title="שליחת בקשה לבוחן לתוספת זמן">
+          ⏱️ בקש הארכת זמן
+        </button>
+        <span id="hud-extension-badge" class="status-badge status-expired hidden"></span>
         <button type="button" id="btn-open-submit-modal" class="btn btn-success btn-sm">הגש מבחן</button>
       </div>
       <nav id="header-teacher-link">

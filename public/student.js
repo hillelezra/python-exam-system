@@ -10,6 +10,9 @@
     studentName: '',
     studentIdNumber: '',
     remainingSeconds: 0,
+    extensionRequested: false,
+    extensionGrantedMinutes: 0,
+    forceNewAttempt: false,
     exam: null,
     questions: [],
     answers: {},
@@ -71,6 +74,8 @@
   const hudStudentName = document.getElementById('hud-student-name');
   const hudSaveIndicator = document.getElementById('hud-save-indicator');
   const hudTimer = document.getElementById('hud-timer');
+  const btnRequestExtension = document.getElementById('btn-request-extension');
+  const hudExtensionBadge = document.getElementById('hud-extension-badge');
 
   const loginExamTitle = document.getElementById('login-exam-title');
   const cleanExamSubtitle = document.getElementById('clean-exam-subtitle');
@@ -254,12 +259,10 @@
   }
 
   function renderExamWorkspace() {
-    const verLabel = VERSION_LABELS[state.examVersion] || '';
-    document.getElementById('exam-main-title').textContent = verLabel
-      ? `${state.exam.title} (${verLabel})`
-      : state.exam.title;
+    document.getElementById('exam-main-title').textContent = state.exam.title;
     document.getElementById('exam-main-desc').textContent = state.exam.description || '';
-    hudStudentName.textContent = `👤 ${state.studentName}${verLabel ? ' • ' + verLabel : ''}`;
+    hudStudentName.textContent = `👤 ${state.studentName}`;
+    syncExtensionUiState();
 
     const sections = state.exam.sections || [];
     const questionsBySection = {};
@@ -1002,6 +1005,42 @@
     saveDebounceTimer = setTimeout(saveAnswersToServer, 900);
   }
 
+  function syncExtensionUiState(justApprovedMins = 0, justDismissed = false) {
+    if (!btnRequestExtension || !hudExtensionBadge) return;
+    if (justApprovedMins > 0) {
+      btnRequestExtension.classList.remove('hidden');
+      btnRequestExtension.disabled = false;
+      btnRequestExtension.textContent = '⏱️ בקש הארכת זמן';
+      hudExtensionBadge.className = 'status-badge status-submitted';
+      hudExtensionBadge.textContent = `✅ הבוחן אישר תוספת של ${justApprovedMins} דקות!`;
+      hudExtensionBadge.classList.remove('hidden');
+      setTimeout(() => {
+        if (!state.extensionRequested) hudExtensionBadge.classList.add('hidden');
+      }, 9000);
+      return;
+    }
+    if (justDismissed) {
+      btnRequestExtension.classList.remove('hidden');
+      btnRequestExtension.disabled = false;
+      btnRequestExtension.textContent = '⏱️ בקש הארכת זמן';
+      hudExtensionBadge.className = 'status-badge status-disqualified';
+      hudExtensionBadge.textContent = 'בקשת הארכת הזמן נדחתה על ידי הבוחן';
+      hudExtensionBadge.classList.remove('hidden');
+      setTimeout(() => {
+        if (!state.extensionRequested) hudExtensionBadge.classList.add('hidden');
+      }, 6000);
+      return;
+    }
+    if (state.extensionRequested) {
+      btnRequestExtension.disabled = true;
+      btnRequestExtension.textContent = '⏳ ממתין לאישור הארכה מהבוחן...';
+      hudExtensionBadge.classList.add('hidden');
+    } else {
+      btnRequestExtension.disabled = false;
+      btnRequestExtension.textContent = '⏱️ בקש הארכת זמן';
+    }
+  }
+
   async function saveAnswersToServer() {
     if (state.status !== 'active' || !state.attemptId || !state.attemptToken) return;
     try {
@@ -1018,6 +1057,20 @@
         hudSaveIndicator.textContent = '✓ נשמר';
         if (typeof data.remainingSeconds === 'number') {
           state.remainingSeconds = data.remainingSeconds;
+          updateTimerDisplay();
+        }
+        const prevGranted = Number(state.extensionGrantedMinutes || 0);
+        const newGranted = Number(data.extensionGrantedMinutes || 0);
+        const wasRequested = Boolean(state.extensionRequested);
+        state.extensionRequested = Boolean(data.extensionRequested);
+        state.extensionGrantedMinutes = newGranted;
+
+        if (newGranted > prevGranted) {
+          syncExtensionUiState(newGranted - prevGranted, false);
+        } else if (wasRequested && !state.extensionRequested) {
+          syncExtensionUiState(0, true);
+        } else {
+          syncExtensionUiState();
         }
       } else if (data.locked) {
         await refreshAttemptState();
@@ -1044,7 +1097,7 @@
 
     state.autoSaveInterval = setInterval(() => {
       if (state.status === 'active') saveAnswersToServer();
-    }, 12000);
+    }, 5000);
   }
 
   function stopCountdownTimer() {
@@ -1311,6 +1364,8 @@
       reportContainer.innerHTML = reportHtml;
     }
 
+    // Clear saved credentials once exam is finalized so reopening the shortcut icon on this computer always opens a fresh exam
+    clearSavedAttemptCredentials();
     showOnlyView('submitted');
     const scrollToReportTop = () => {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -1398,6 +1453,8 @@
         state.questions = data.questions || [];
         state.answers = data.answers || {};
         state.remainingSeconds = data.remainingSeconds || 0;
+        state.extensionRequested = Boolean(data.extensionRequested);
+        state.extensionGrantedMinutes = Number(data.extensionGrantedMinutes || 0);
 
         renderExamWorkspace();
         showOnlyView('exam');
@@ -1433,7 +1490,12 @@
       const res = await fetch(`/api/exams/${encodeURIComponent(targetExamId)}/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName, studentIdNumber, studentEmail })
+        body: JSON.stringify({
+          studentName,
+          studentIdNumber,
+          studentEmail,
+          startFresh: true
+        })
       });
       const data = await res.json();
 
@@ -1467,6 +1529,8 @@
       state.questions = data.questions || [];
       state.answers = data.answers || {};
       state.remainingSeconds = data.remainingSeconds || 2400;
+      state.extensionRequested = Boolean(data.extensionRequested);
+      state.extensionGrantedMinutes = Number(data.extensionGrantedMinutes || 0);
 
       renderExamWorkspace();
       showOnlyView('exam');
@@ -1487,6 +1551,34 @@
     } else if (confirm('האם להגיש את המבחן כעת?')) {
       submitExamFinal(false);
     }
+  }
+
+  if (btnRequestExtension) {
+    btnRequestExtension.addEventListener('click', async () => {
+      if (state.status !== 'active' || !state.attemptId || !state.attemptToken || state.extensionRequested) return;
+      try {
+        btnRequestExtension.disabled = true;
+        btnRequestExtension.textContent = 'שולח בקשה לבוחן...';
+        const res = await fetch(`/api/attempts/${state.attemptId}/request-extension`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-attempt-token': state.attemptToken
+          }
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          state.extensionRequested = true;
+          syncExtensionUiState();
+        } else {
+          btnRequestExtension.disabled = false;
+          btnRequestExtension.textContent = '⏱️ בקש הארכת זמן';
+        }
+      } catch (_) {
+        btnRequestExtension.disabled = false;
+        btnRequestExtension.textContent = '⏱️ בקש הארכת זמן';
+      }
+    });
   }
 
   document.getElementById('btn-open-submit-modal').addEventListener('click', openSubmitConfirmationModal);
@@ -1628,10 +1720,17 @@
   (async function init() {
     const params = new URLSearchParams(window.location.search);
     const urlExamId = params.get('exam');
+    const isFreshLaunch = params.get('new') === '1';
+
+    if (isFreshLaunch) {
+      clearSavedAttemptCredentials();
+      state.forceNewAttempt = true;
+    }
+
     await loadTargetExamForEntry(urlExamId);
 
     const saved = getSavedAttemptCredentials();
-    if (saved && saved.attemptId && saved.attemptToken) {
+    if (!isFreshLaunch && saved && saved.attemptId && saved.attemptToken) {
       if (!urlExamId || String(urlExamId) === String(saved.examId)) {
         state.attemptId = saved.attemptId;
         state.attemptToken = saved.attemptToken;

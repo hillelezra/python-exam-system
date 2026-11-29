@@ -58,6 +58,8 @@ function initDb() {
       manual_score_adjust REAL NOT NULL DEFAULT 0,
       total_score REAL NOT NULL DEFAULT 0,
       needs_manual_review INTEGER NOT NULL DEFAULT 0,
+      extension_requested INTEGER NOT NULL DEFAULT 0,
+      extension_granted_minutes INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE
     );
 
@@ -92,6 +94,12 @@ function initDb() {
   }
   if (!attemptCols.some((c) => c.name === 'exam_version')) {
     db.exec('ALTER TABLE attempts ADD COLUMN exam_version INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!attemptCols.some((c) => c.name === 'extension_requested')) {
+    db.exec('ALTER TABLE attempts ADD COLUMN extension_requested INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!attemptCols.some((c) => c.name === 'extension_granted_minutes')) {
+    db.exec('ALTER TABLE attempts ADD COLUMN extension_granted_minutes INTEGER NOT NULL DEFAULT 0;');
   }
   const sessionCol = attemptCols.find((c) => c.name === 'session_id');
   if (sessionCol && sessionCol.notnull === 1) {

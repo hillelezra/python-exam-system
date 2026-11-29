@@ -186,6 +186,41 @@ async function runVerification() {
     assert.strictEqual(startG9.data.examVersion, 1);
     assert.strictEqual(startG9.data.questions.length, 7);
 
+    // Verify time extension request -> examiner approval (+15 minutes)
+    const beforeSeconds = startG9.data.remainingSeconds;
+    const reqExtRes = await requestJson(
+      baseUrl,
+      'POST',
+      `/api/attempts/${startG9.data.attemptId}/request-extension`,
+      {},
+      { 'x-attempt-token': startG9.data.attemptToken }
+    );
+    assert.strictEqual(reqExtRes.status, 200);
+    assert.strictEqual(reqExtRes.data.extensionRequested, true);
+
+    const grantExtRes = await requestJson(
+      baseUrl,
+      'POST',
+      `/api/admin/attempts/${startG9.data.attemptId}/grant-extension`,
+      { extraMinutes: 15 },
+      adminHeaders
+    );
+    assert.strictEqual(grantExtRes.status, 200);
+    assert.strictEqual(grantExtRes.data.extraMinutes, 15);
+
+    const checkAfterExt = await requestJson(
+      baseUrl,
+      'POST',
+      `/api/attempts/${startG9.data.attemptId}/save`,
+      { answers: {} },
+      { 'x-attempt-token': startG9.data.attemptToken }
+    );
+    assert.strictEqual(checkAfterExt.status, 200);
+    assert.strictEqual(checkAfterExt.data.extensionRequested, false);
+    assert.strictEqual(checkAfterExt.data.extensionGrantedMinutes, 15);
+    assert.strictEqual(checkAfterExt.data.remainingSeconds >= beforeSeconds + 880, true);
+    console.log('✅ Student time extension request & teacher minutes approval verified.');
+
     const g9Q = {};
     for (const q of startG9.data.questions) {
       g9Q[q.order_index] = q;

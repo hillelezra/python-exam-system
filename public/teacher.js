@@ -6,6 +6,7 @@
   let selectedExamId = null;
   let currentEditingExam = null;
   let livePollTimer = null;
+  const extensionMinutesDraftByAttempt = {};
 
   let builderState = {
     ioRows: [],
@@ -183,7 +184,7 @@
 
       tbody.innerHTML = examsList
         .map((e) => {
-          const directUrl = `${window.location.origin}/?exam=${e.id}`;
+          const directUrl = `${window.location.origin}/?exam=${e.id}&new=1`;
           const st = e.stats || { total: 0, completed: 0, active: 0, disqualified: 0, avgScore: null };
           const avgBadge = st.avgScore !== null && st.avgScore !== undefined
             ? ` | ממוצע: <strong>${st.avgScore}</strong>`
@@ -257,7 +258,7 @@
       viewRepository.classList.add('hidden');
       viewExamPage.classList.remove('hidden');
 
-      const directUrl = `${window.location.origin}/?exam=${currentEditingExam.id}`;
+      const directUrl = `${window.location.origin}/?exam=${currentEditingExam.id}&new=1`;
       document.getElementById('exam-page-heading').textContent = `דף מבחן: ${currentEditingExam.title}`;
       document.getElementById('exam-direct-link-text').textContent = directUrl;
       document.getElementById('link-preview-exam').href = directUrl;
@@ -316,6 +317,11 @@
 
   async function pollExamAttemptsLive(examId) {
     try {
+      // Do not overwrite DOM while the teacher is actively typing minutes in an extension input
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.classList && activeEl.classList.contains('ext-minutes-input')) {
+        return;
+      }
       const res = await adminFetch(`/api/admin/exams/${examId}/attempts`);
       if (!res.ok) return;
       const data = await res.json();
@@ -325,16 +331,62 @@
 
   function renderExamAttemptsTable(attempts, sections) {
     let activeC = 0, submittedC = 0, disqualifiedC = 0;
+    const pendingExtensions = [];
     for (const a of attempts) {
       if (a.status === 'active') activeC++;
       else if (a.status === 'submitted' || a.status === 'expired') submittedC++;
       else if (a.status === 'disqualified') disqualifiedC++;
+      if (a.extension_requested) pendingExtensions.push(a);
     }
 
     document.getElementById('stat-total').textContent = attempts.length;
     document.getElementById('stat-submitted').textContent = submittedC;
     document.getElementById('stat-active').textContent = activeC;
     document.getElementById('stat-disqualified').textContent = disqualifiedC;
+
+    const extAlertBox = document.getElementById('extension-requests-alert-box');
+    if (extAlertBox) {
+      if (pendingExtensions.length === 0) {
+        extAlertBox.classList.add('hidden');
+        extAlertBox.innerHTML = '';
+      } else {
+        extAlertBox.classList.remove('hidden');
+        extAlertBox.innerHTML = pendingExtensions
+          .map((a) => {
+            const minsLeft = Math.floor((a.remainingSeconds || 0) / 60);
+            const secsLeft = (a.remainingSeconds || 0) % 60;
+            const timeStr = `${String(minsLeft).padStart(2, '0')}:${String(secsLeft).padStart(2, '0')}`;
+            const draftVal = extensionMinutesDraftByAttempt[a.id] !== undefined ? extensionMinutesDraftByAttempt[a.id] : 10;
+            return `
+              <div class="alert alert-warning" style="display: flex; flex-wrap: wrap; align-items: safe center; justify-content: space-between; gap: 1rem; margin-block-end: 0.6rem; border-width: 2px;">
+                <div>
+                  <strong style="font-size: 1.02rem;">🙋 בקשת הארכת זמן מתלמיד/ה: ${escapeHtml(a.student_name)}</strong>
+                  <span style="margin-inline-start: 0.5rem; font-size: 0.88rem;">(ת.ז: ${escapeHtml(a.student_id_number)} • זמן נותר כעת: <strong>${timeStr}</strong>)</span>
+                </div>
+                <div style="display: flex; align-items: safe center; gap: 0.5rem; flex-wrap: wrap;">
+                  <label style="font-weight: 700; font-size: 0.88rem;">דקות להארכה:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    class="form-control input-ltr ext-minutes-input"
+                    data-id="${a.id}"
+                    value="${escapeHtml(draftVal)}"
+                    style="inline-size: 82px; padding-block: 0.3rem; font-weight: 700;"
+                  >
+                  <button type="button" class="btn btn-success btn-sm approve-extension-btn" data-id="${a.id}">
+                    ✅ אשר הארכה
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm dismiss-extension-btn" data-id="${a.id}">
+                    ✕ דחה
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
 
     const tbody = document.getElementById('exam-attempts-tbody');
     if (attempts.length === 0) {
@@ -380,15 +432,40 @@
              </button>`
           : '';
 
+        const manualExtendBtnHtml = (a.status === 'active' || a.status === 'expired')
+          ? `<button type="button" class="btn btn-outline btn-sm manual-extend-btn" data-id="${a.id}" data-name="${escapeHtml(a.student_name)}">
+               ⏱️ הארכת זמן
+             </button>`
+          : '';
+
+        const extReqBadge = a.extension_requested
+          ? `<div style="margin-block-start: 0.25rem;"><span class="status-badge status-expired">🙋 מבקש/ת הארכת זמן!</span></div>`
+          : '';
+        const extGrantedBadge = a.extension_granted_minutes > 0
+          ? `<div style="font-size: 0.76rem; color: var(--success); font-weight: 700;">+${Number(a.extension_granted_minutes)} דק' תוספת אושרו</div>`
+          : '';
+
+        const rowBg = a.status === 'disqualified'
+          ? 'background: #fff1f2;'
+          : a.extension_requested
+          ? 'background: #fffbeb;'
+          : '';
+
         return `
-          <tr style="${a.status === 'disqualified' ? 'background: #fff1f2;' : ''}">
+          <tr style="${rowBg}">
             <td>
               <strong>${escapeHtml(a.student_name)}</strong>
               <span class="brand-badge" style="font-size: 0.74rem; margin-inline-start: 0.35rem;">${escapeHtml(VERSION_LABELS[a.exam_version || 1] || "גרסה א'")}</span>
               <div style="font-size: 0.8rem; color: var(--text-muted);" dir="ltr">ת.ז: ${escapeHtml(a.student_id_number)}</div>
             </td>
-            <td>${statusBadgeMap[a.status] || escapeHtml(a.status)}</td>
-            <td style="font-size: 0.86rem;">${escapeHtml(timeOrDateStr)}</td>
+            <td>
+              ${statusBadgeMap[a.status] || escapeHtml(a.status)}
+              ${extReqBadge}
+            </td>
+            <td style="font-size: 0.86rem;">
+              ${escapeHtml(timeOrDateStr)}
+              ${extGrantedBadge}
+            </td>
             <td>
               <strong>${a.violations_count}</strong>
               ${a.disqualification_reason ? `<div style="font-size: 0.78rem; color: var(--danger);">${escapeHtml(a.disqualification_reason)}</div>` : ''}
@@ -400,6 +477,7 @@
                 <button type="button" class="btn btn-outline btn-sm inspect-attempt-btn" data-id="${a.id}">
                   🔍 דוח תשובות מלא
                 </button>
+                ${manualExtendBtnHtml}
                 ${reopenBtnHtml}
                 <button type="button" class="btn btn-outline btn-sm delete-attempt-btn" data-id="${a.id}" title="מחק ניסיון">
                   🗑️
@@ -436,6 +514,59 @@
         await pollExamAttemptsLive(selectedExamId);
       });
     });
+
+    tbody.querySelectorAll('.manual-extend-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const attId = parseInt(btn.dataset.id, 10);
+        const sName = btn.dataset.name || 'התלמיד/ה';
+        const rawMins = prompt(`הזינו את כמות הדקות להארכת המבחן עבור ${sName}:`, '10');
+        if (!rawMins) return;
+        const extraMinutes = parseInt(rawMins, 10);
+        if (Number.isNaN(extraMinutes) || extraMinutes <= 0) {
+          alert('יש להזין מספר דקות חיובי.');
+          return;
+        }
+        await adminFetch(`/api/admin/attempts/${attId}/grant-extension`, {
+          method: 'POST',
+          body: { extraMinutes }
+        });
+        await pollExamAttemptsLive(selectedExamId);
+      });
+    });
+
+    if (extAlertBox) {
+      extAlertBox.querySelectorAll('.ext-minutes-input').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          extensionMinutesDraftByAttempt[inp.dataset.id] = inp.value;
+        });
+      });
+
+      extAlertBox.querySelectorAll('.approve-extension-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const attId = parseInt(btn.dataset.id, 10);
+          const inp = extAlertBox.querySelector(`.ext-minutes-input[data-id="${attId}"]`);
+          const extraMinutes = Math.max(1, parseInt((inp && inp.value) || '10', 10) || 10);
+          await adminFetch(`/api/admin/attempts/${attId}/grant-extension`, {
+            method: 'POST',
+            body: { extraMinutes }
+          });
+          delete extensionMinutesDraftByAttempt[attId];
+          await pollExamAttemptsLive(selectedExamId);
+        });
+      });
+
+      extAlertBox.querySelectorAll('.dismiss-extension-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const attId = parseInt(btn.dataset.id, 10);
+          await adminFetch(`/api/admin/attempts/${attId}/grant-extension`, {
+            method: 'POST',
+            body: { dismiss: true }
+          });
+          delete extensionMinutesDraftByAttempt[attId];
+          await pollExamAttemptsLive(selectedExamId);
+        });
+      });
+    }
   }
 
   document.getElementById('btn-refresh-attempts').addEventListener('click', () => {

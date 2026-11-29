@@ -153,6 +153,7 @@ router.post('/exams/:examId/start', async (req, res) => {
     const studentName = String(req.body.studentName || '').trim();
     const studentIdNumber = String(req.body.studentIdNumber || '').trim();
     const studentEmail = String(req.body.studentEmail || '').trim();
+    const startFresh = Boolean(req.body.startFresh);
 
     if (!studentName || !studentIdNumber) {
       return res.status(400).json({ error: 'יש להזין שם מלא ותעודת זהות.' });
@@ -167,10 +168,14 @@ router.post('/exams/:examId/start', async (req, res) => {
       return res.status(403).json({ error: 'המבחן סגור כעת להגשות חדשות.' });
     }
 
-    // Check if this student already has an attempt for this exam
+    // Check if this student already has an attempt for this exam (skip if startFresh is requested and previous attempt is not disqualified)
     let existing = db
       .prepare('SELECT * FROM attempts WHERE exam_id = ? AND student_id_number = ? ORDER BY id DESC LIMIT 1')
       .get(exam.id, studentIdNumber);
+
+    if (existing && startFresh && existing.status !== 'disqualified') {
+      existing = null;
+    }
 
     if (existing) {
       existing = await checkAndExpireAttemptIfNeeded(existing);
@@ -219,6 +224,8 @@ router.post('/exams/:examId/start', async (req, res) => {
         startedAt: existing.started_at,
         expiresAt: existing.expires_at,
         remainingSeconds,
+        extensionRequested: Boolean(existing.extension_requested),
+        extensionGrantedMinutes: Number(existing.extension_granted_minutes || 0),
         answers: JSON.parse(existing.answers_json || '{}'),
         exam: {
           id: exam.id,
@@ -278,6 +285,8 @@ router.post('/exams/:examId/start', async (req, res) => {
       startedAt: now,
       expiresAt,
       remainingSeconds: Math.floor(durationMs / 1000),
+      extensionRequested: false,
+      extensionGrantedMinutes: 0,
       answers: {},
       exam: {
         id: exam.id,
@@ -366,6 +375,8 @@ router.get('/attempts/:id', loadStudentAttempt, async (req, res) => {
       startedAt: attempt.started_at,
       expiresAt: attempt.expires_at,
       remainingSeconds,
+      extensionRequested: Boolean(attempt.extension_requested),
+      extensionGrantedMinutes: Number(attempt.extension_granted_minutes || 0),
       violations_count: attempt.violations_count,
       answers: JSON.parse(attempt.answers_json || '{}'),
       exam: {
@@ -403,10 +414,33 @@ router.post('/attempts/:id/save', loadStudentAttempt, async (req, res) => {
     res.json({
       saved: true,
       status: 'active',
-      remainingSeconds
+      remainingSeconds,
+      extensionRequested: Boolean(attempt.extension_requested),
+      extensionGrantedMinutes: Number(attempt.extension_granted_minutes || 0)
     });
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בשמירת התשובות: ' + err.message });
+  }
+});
+
+/**
+ * POST /api/attempts/:id/request-extension
+ * Student requests a time extension from the examiner.
+ */
+router.post('/attempts/:id/request-extension', loadStudentAttempt, (req, res) => {
+  try {
+    const attempt = req.attempt;
+    if (attempt.status === 'disqualified' || attempt.status === 'submitted') {
+      return res.status(400).json({ error: 'לא ניתן לבקש הארכת זמן לאחר הגשה או פסילה.' });
+    }
+    db.prepare('UPDATE attempts SET extension_requested = 1 WHERE id = ?').run(attempt.id);
+    res.json({
+      ok: true,
+      extensionRequested: true,
+      message: 'בקשת הארכת הזמן נשלחה לבוחן.'
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בשליחת בקשת הארכת זמן: ' + err.message });
   }
 });
 
