@@ -1149,7 +1149,13 @@
     }
   }
 
+  const isMobileOrTouchDevice =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+    Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
   document.addEventListener('fullscreenchange', () => {
+    // On mobile phones, virtual keyboards and native <select> pickers can exit fullscreen automatically
+    if (isMobileOrTouchDevice) return;
     if (state.proctoringEnabled && state.status === 'active' && !document.fullscreenElement) {
       reportViolation('fullscreen_exit', 'יציאה ממצב מסך מלא (Fullscreen Exit)');
     }
@@ -1157,11 +1163,14 @@
 
   document.addEventListener('visibilitychange', () => {
     if (state.proctoringEnabled && state.status === 'active' && document.hidden) {
-      reportViolation('visibility_hidden', 'מעבר ללשונית אחרת או מזעור הדפדפן');
+      reportViolation('visibility_hidden', 'מעבר ללשונית אחרת או יציאה מהדפדפן');
     }
   });
 
   window.addEventListener('blur', () => {
+    // On mobile/touch devices, tapping an <input> or <select> can fire window.blur when the OS keyboard/picker opens.
+    // Mobile proctoring relies on visibilitychange (switching apps/tabs or minimizing the browser).
+    if (isMobileOrTouchDevice) return;
     if (state.proctoringEnabled && state.status === 'active') {
       setTimeout(() => {
         if (state.proctoringEnabled && state.status === 'active' && !document.hasFocus()) {
@@ -1697,6 +1706,15 @@
   }
 
   document.addEventListener('mouseover', (e) => {
+    const cmdEl = e.target && e.target.closest ? e.target.closest('.py-cmd-tooltip') : null;
+    if (cmdEl) {
+      showCommandTooltip(cmdEl);
+    } else {
+      hideCommandTooltip();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
     const cmdEl = e.target && e.target.closest ? e.target.closest('.py-cmd-tooltip') : null;
     if (cmdEl) {
       showCommandTooltip(cmdEl);

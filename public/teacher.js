@@ -6,7 +6,18 @@
   let selectedExamId = null;
   let currentEditingExam = null;
   let livePollTimer = null;
+  let shareableOrigin = '';
+  let networkInfo = { lanOrigin: '', publicOrigin: '', preferredOrigin: '' };
   const extensionMinutesDraftByAttempt = {};
+
+  function getShareableExamUrl(examId) {
+    const base =
+      networkInfo.publicOrigin ||
+      networkInfo.lanOrigin ||
+      shareableOrigin ||
+      window.location.origin;
+    return `${base}/?exam=${examId}&new=1`;
+  }
 
   let builderState = {
     ioRows: [],
@@ -138,6 +149,7 @@
 
     if (livePollTimer) clearInterval(livePollTimer);
     livePollTimer = setInterval(() => {
+      loadSystemStatus();
       if (selectedExamId && !viewExamPage.classList.contains('hidden')) {
         pollExamAttemptsLive(selectedExamId);
       } else {
@@ -150,13 +162,27 @@
     try {
       const res = await adminFetch('/api/admin/system-status');
       const data = await res.json();
+      if (data.network) {
+        networkInfo = data.network;
+        shareableOrigin = data.network.preferredOrigin || '';
+        if (currentEditingExam && !viewExamPage.classList.contains('hidden')) {
+          const updatedUrl = getShareableExamUrl(currentEditingExam.id);
+          document.getElementById('exam-direct-link-text').textContent = updatedUrl;
+          document.getElementById('link-preview-exam').href = updatedUrl;
+        }
+      }
       const banner = document.getElementById('python-status-banner');
+      const mobileHint = networkInfo.publicOrigin
+        ? ` | 📱 <strong>קישור אינטרנטי למובייל פעיל:</strong> <code dir="ltr">${escapeHtml(networkInfo.publicOrigin)}</code>`
+        : networkInfo.lanOrigin
+        ? ` | 📶 <strong>כתובת רשת Wi-Fi למובייל:</strong> <code dir="ltr">${escapeHtml(networkInfo.lanOrigin)}</code>`
+        : '';
       if (data.python && data.python.installed) {
         banner.className = 'alert alert-success';
-        banner.innerHTML = `<strong>🐍 מנוע Python פעיל בשרת:</strong> ${escapeHtml(data.python.message)}`;
+        banner.innerHTML = `<strong>🐍 מנוע Python פעיל בשרת:</strong> ${escapeHtml(data.python.message)}${mobileHint}`;
       } else if (data.python) {
         banner.className = 'alert alert-warning';
-        banner.innerHTML = `<strong>⚠️ סטטוס סביבת Python:</strong> ${escapeHtml(data.python.message)}`;
+        banner.innerHTML = `<strong>⚠️ סטטוס סביבת Python:</strong> ${escapeHtml(data.python.message)}${mobileHint}`;
       }
     } catch (_) {}
   }
@@ -184,7 +210,7 @@
 
       tbody.innerHTML = examsList
         .map((e) => {
-          const directUrl = `${window.location.origin}/?exam=${e.id}&new=1`;
+          const directUrl = getShareableExamUrl(e.id);
           const st = e.stats || { total: 0, completed: 0, active: 0, disqualified: 0, avgScore: null };
           const avgBadge = st.avgScore !== null && st.avgScore !== undefined
             ? ` | ממוצע: <strong>${st.avgScore}</strong>`
@@ -258,7 +284,7 @@
       viewRepository.classList.add('hidden');
       viewExamPage.classList.remove('hidden');
 
-      const directUrl = `${window.location.origin}/?exam=${currentEditingExam.id}&new=1`;
+      const directUrl = getShareableExamUrl(currentEditingExam.id);
       document.getElementById('exam-page-heading').textContent = `דף מבחן: ${currentEditingExam.title}`;
       document.getElementById('exam-direct-link-text').textContent = directUrl;
       document.getElementById('link-preview-exam').href = directUrl;

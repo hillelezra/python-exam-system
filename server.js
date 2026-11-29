@@ -4,6 +4,7 @@ const express = require('express');
 const { initDb } = require('./db/database');
 const { seedDefaultExamIfNeeded } = require('./db/seed');
 const { checkPythonStatus } = require('./utils/pythonRunner');
+const { getNetworkAccessInfo, startPublicMobileTunnel } = require('./utils/networkTunnel');
 const studentRoutes = require('./routes/studentRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
@@ -40,9 +41,10 @@ app.get('/exam', (req, res) => {
 
 if (require.main === module) {
   app.listen(PORT, async () => {
+    const netInfo = getNetworkAccessInfo(PORT);
     console.log('============================================================');
     console.log(`🚀 מערכת מבחנים בפייתון רצה בכתובת: http://localhost:${PORT}`);
-    console.log(`👩‍🎓 קישור ישיר לתלמיד: http://localhost:${PORT}/?exam=1`);
+    console.log(`📶 קישור לנייד באותו Wi-Fi: ${netInfo.lanOrigin}/?exam=2&new=1`);
     console.log(`👨‍🏫 מאגר המבחנים למרצה: http://localhost:${PORT}/teacher.html`);
     const pyStatus = await checkPythonStatus();
     if (pyStatus.installed) {
@@ -51,6 +53,7 @@ if (require.main === module) {
       console.warn(`⚠️  ${pyStatus.message}`);
     }
     console.log('============================================================');
+    startPublicMobileTunnel(PORT);
   });
 }
 

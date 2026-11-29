@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../db/database');
 const { checkPythonStatus, runPythonCode } = require('../utils/pythonRunner');
+const { getNetworkAccessInfo } = require('../utils/networkTunnel');
 const { gradeExamAttempt } = require('../utils/grader');
 
 const router = express.Router();
@@ -30,9 +31,11 @@ router.get('/system-status', async (req, res) => {
   const pythonStatus = await checkPythonStatus(force);
   const examsCount = db.prepare('SELECT COUNT(*) as c FROM exams').get().c;
   const attemptsCount = db.prepare('SELECT COUNT(*) as c FROM attempts').get().c;
+  const port = parseInt(process.env.PORT || '3000', 10);
 
   res.json({
     python: pythonStatus,
+    network: getNetworkAccessInfo(port),
     counts: {
       exams: examsCount,
       attempts: attemptsCount
