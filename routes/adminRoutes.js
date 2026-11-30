@@ -9,6 +9,11 @@ const {
   buildPrintableStatsHtml,
   buildStatsCsv
 } = require('../utils/statsCalculator');
+const {
+  computeExamCollusionMatrix,
+  buildPrintableCollusionHtml,
+  buildCollusionCsv
+} = require('../utils/collusionDetector');
 
 const router = express.Router();
 
@@ -475,6 +480,73 @@ router.get('/exams/:id/stats-csv', async (req, res) => {
     res.send(csvContent);
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בייצוא הדוח הסטטיסטי: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/collusion
+ * Returns the N x N square similarity matrix (ln(p) model), top suspicious pairs, and item-by-item evidence.
+ */
+router.get('/exams/:id/collusion', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const collusion = await computeExamCollusionMatrix(examId);
+    if (!collusion) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+    res.json({ collusion });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בחישוב מטריצת בדיקת ההעתקות: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/collusion-pdf
+ * Opens a print-ready A4 PDF view (or downloads standalone HTML report if ?download=1) of the collusion matrix.
+ */
+router.get('/exams/:id/collusion-pdf', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const collusion = await computeExamCollusionMatrix(examId);
+    if (!collusion) {
+      return res.status(404).send('המבחן לא נמצא.');
+    }
+    const mode = req.query.mode === 'suspicious' ? 'suspicious' : 'full';
+    const isDownload = req.query.download === '1';
+    const html = buildPrintableCollusionHtml(collusion, mode, !isDownload);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (isDownload) {
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="exam-${examId}-collusion-matrix.html"`
+      );
+    }
+    res.send(html);
+  } catch (err) {
+    res.status(500).send('שגיאה בהפקת דוח בדיקת העתקות להדפסה: ' + err.message);
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/collusion-csv
+ * Exports the N x N square similarity matrix and top suspicious pairs to an Excel-compatible UTF-8 BOM CSV.
+ */
+router.get('/exams/:id/collusion-csv', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const collusion = await computeExamCollusionMatrix(examId);
+    if (!collusion) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+    const csvContent = buildCollusionCsv(collusion);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="exam-${examId}-collusion-matrix.csv"`);
+    res.send(csvContent);
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בייצוא מטריצת ההעתקות: ' + err.message });
   }
 });
 

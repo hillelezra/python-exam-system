@@ -390,6 +390,60 @@ async function runVerification() {
     assert.strictEqual(String(statsCsvRes.data).includes('ממוצע ציונים'), true);
     console.log('✅ Exam & per-question statistical report (JSON, PDF, CSV) verified.');
 
+    // Submit a second student with identical answers on version 1 to verify the ln(p) collusion square matrix!
+    const startG9Clone = await requestJson(baseUrl, 'POST', `/api/exams/${grade9Exam.id}/start`, {
+      studentName: 'תלמיד כיתה ט מעתיק',
+      studentIdNumber: '888777662',
+      forceVersion: 1,
+      startFresh: true
+    });
+    assert.strictEqual(startG9Clone.status, 200);
+    await requestJson(
+      baseUrl,
+      'POST',
+      `/api/attempts/${startG9Clone.data.attemptId}/submit`,
+      { answers: g9Answers },
+      { 'x-attempt-token': startG9Clone.data.attemptToken }
+    );
+
+    const collusionRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/collusion`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(collusionRes.status, 200);
+    assert.ok(collusionRes.data.collusion, 'Collusion endpoint must return collusion matrix');
+    assert.strictEqual(collusionRes.data.collusion.studentCount >= 2, true);
+    assert.strictEqual(
+      Array.isArray(collusionRes.data.collusion.matrix) &&
+        collusionRes.data.collusion.matrix.length === collusionRes.data.collusion.studentCount,
+      true,
+      'Matrix must be square N x N'
+    );
+
+    const collusionPdfRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/collusion-pdf`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(collusionPdfRes.status, 200);
+    assert.strictEqual(String(collusionPdfRes.data).includes('מטריצת קרבה'), true);
+
+    const collusionCsvRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/collusion-csv`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(collusionCsvRes.status, 200);
+    assert.strictEqual(String(collusionCsvRes.data).includes('מטריצה ריבועית'), true);
+    console.log('✅ Collusion N x N square matrix (ln(p) model), PDF & CSV exports verified.');
+
     // Verify PDF/Print report generation endpoint
     const pdfReportRes = await requestJson(
       baseUrl,

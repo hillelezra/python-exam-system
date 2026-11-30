@@ -73,7 +73,11 @@
   const dialogSmtpSettings = document.getElementById('dialog-smtp-settings');
   const dialogQrCode = document.getElementById('dialog-qr-code');
   const dialogExamStats = document.getElementById('dialog-exam-stats');
+  const dialogCollusionMatrix = document.getElementById('dialog-collusion-matrix');
   let activeStatsExamId = null;
+  let activeCollusionExamId = null;
+  let currentCollusionData = null;
+  let currentCollusionMode = 'full'; // 'full' | 'suspicious'
 
   const VERSION_LABELS = {
     1: "גרסה א'",
@@ -271,6 +275,9 @@
                   <button type="button" class="btn btn-outline btn-sm open-exam-stats-btn" data-id="${e.id}">
                     📈 דוח סטטיסטי
                   </button>
+                  <button type="button" class="btn btn-outline btn-sm open-exam-collusion-btn" data-id="${e.id}" style="border-color: var(--danger); color: var(--danger);">
+                    🕵️ בדיקת העתקות
+                  </button>
                 </div>
               </td>
             </tr>
@@ -302,6 +309,12 @@
       tbody.querySelectorAll('.open-exam-stats-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           openExamStatisticsModal(parseInt(btn.dataset.id, 10));
+        });
+      });
+
+      tbody.querySelectorAll('.open-exam-collusion-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openExamCollusionModal(parseInt(btn.dataset.id, 10));
         });
       });
     } catch (_) {}
@@ -727,6 +740,360 @@
   if (btnOpenExamStats) {
     btnOpenExamStats.addEventListener('click', () => {
       if (selectedExamId) openExamStatisticsModal(selectedExamId);
+    });
+  }
+
+  const btnOpenExamCollusion = document.getElementById('btn-open-exam-collusion');
+  if (btnOpenExamCollusion) {
+    btnOpenExamCollusion.addEventListener('click', () => {
+      if (selectedExamId) openExamCollusionModal(selectedExamId);
+    });
+  }
+
+  // =========================================================
+  // CHEATING / COLLUSION DETECTION SQUARE MATRIX MODAL
+  // =========================================================
+  async function openExamCollusionModal(examId) {
+    if (!dialogCollusionMatrix) return;
+    activeCollusionExamId = examId;
+    currentCollusionMode = 'full';
+    updateCollusionModeButtons();
+    const contentEl = document.getElementById('exam-collusion-content');
+    const inspectorEl = document.getElementById('collusion-pair-inspector');
+    inspectorEl.classList.add('hidden');
+    inspectorEl.innerHTML = '';
+    document.getElementById('dialog-collusion-title').textContent = '🕵️ מערכת בדיקת העתקות – מטריצת קרבה ריבועית';
+    document.getElementById('dialog-collusion-subtitle').textContent = 'מחשב מטריצת קרבה ln(p) לכל זוגות התלמידים...';
+    contentEl.innerHTML = '<div style="padding: 2rem; text-align: center;">מחשב מטריצת קרבה ריבועית ודמיון תשובות...</div>';
+    dialogCollusionMatrix.showModal();
+
+    try {
+      const res = await adminFetch(`/api/admin/exams/${examId}/collusion`);
+      if (!res.ok) {
+        contentEl.innerHTML = '<div class="alert alert-danger">שגיאה בטעינת מטריצת ההעתקות.</div>';
+        return;
+      }
+      const { collusion } = await res.json();
+      currentCollusionData = collusion;
+      renderCollusionMatrixModalContent();
+    } catch (_) {
+      contentEl.innerHTML = '<div class="alert alert-danger">שגיאת תקשורת בחישוב מטריצת ההעתקות.</div>';
+    }
+  }
+
+  function updateCollusionModeButtons() {
+    const btnFull = document.getElementById('btn-collusion-mode-full');
+    const btnSusp = document.getElementById('btn-collusion-mode-susp');
+    if (!btnFull || !btnSusp) return;
+    if (currentCollusionMode === 'full') {
+      btnFull.className = 'btn btn-primary btn-sm';
+      btnSusp.className = 'btn btn-outline btn-sm';
+    } else {
+      btnFull.className = 'btn btn-outline btn-sm';
+      btnSusp.className = 'btn btn-primary btn-sm';
+    }
+  }
+
+  const btnModeFull = document.getElementById('btn-collusion-mode-full');
+  const btnModeSusp = document.getElementById('btn-collusion-mode-susp');
+  if (btnModeFull) {
+    btnModeFull.addEventListener('click', () => {
+      currentCollusionMode = 'full';
+      updateCollusionModeButtons();
+      if (currentCollusionData) renderCollusionMatrixModalContent();
+    });
+  }
+  if (btnModeSusp) {
+    btnModeSusp.addEventListener('click', () => {
+      currentCollusionMode = 'suspicious';
+      updateCollusionModeButtons();
+      if (currentCollusionData) renderCollusionMatrixModalContent();
+    });
+  }
+
+  function renderCollusionPairInspector(attemptIdA, attemptIdB) {
+    const inspectorEl = document.getElementById('collusion-pair-inspector');
+    if (!inspectorEl || !currentCollusionData) return;
+    const pairKey = `${Math.min(attemptIdA, attemptIdB)}_${Math.max(attemptIdA, attemptIdB)}`;
+    const pair = currentCollusionData.pairDetails && currentCollusionData.pairDetails[pairKey];
+    if (!pair) return;
+
+    const itemsToShow =
+      currentCollusionMode === 'suspicious'
+        ? (pair.sharedItems || []).filter((it) => it.isWrongOrPartial || it.isFreeInput)
+        : pair.sharedItems || [];
+
+    const rowsHtml =
+      itemsToShow.length === 0
+        ? `<tr><td colspan="6" style="text-align: center; padding: 1rem; color: var(--text-secondary);">אין סעיפים משותפים בקטגוריה זו בין שני התלמידים.</td></tr>`
+        : itemsToShow
+            .map((it) => {
+              const typeBadge = it.isWrongOrPartial
+                ? `<span class="status-badge status-disqualified">❌ טעות זהה!</span>`
+                : it.isFreeInput
+                ? `<span class="status-badge status-expired">✍️ קלט חופשי זהה!</span>`
+                : `<span class="status-badge status-submitted">✅ תשובה נכונה זהה</span>`;
+
+              return `
+                <tr style="${it.isWrongOrPartial ? 'background: #fff1f2;' : it.isFreeInput ? 'background: #fffbeb;' : ''}">
+                  <td><strong>${escapeHtml(it.itemLabel)}</strong></td>
+                  <td><code dir="ltr" style="background: rgba(15,23,42,0.06); padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 700;">${escapeHtml(it.answerDisplay)}</code></td>
+                  <td>${typeBadge}</td>
+                  <td>${it.classCount} מתוך ${it.classTotal} תלמידים (<strong>${it.classPercent}%</strong>)</td>
+                  <td dir="ltr" style="font-family: var(--font-mono); color: var(--text-secondary);">ln(${it.classProportion}) = ${it.rawLn.toFixed(2)}</td>
+                  <td dir="ltr" style="font-family: var(--font-mono); font-weight: 800; color: var(--primary);">+${it.absLnScore.toFixed(2)}</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+    inspectorEl.innerHTML = `
+      <div style="border: 2px solid var(--primary); border-radius: var(--radius-md); padding: 1.1rem; background: #f8fafc;">
+        <div style="display: flex; justify-content: space-between; align-items: safe center; flex-wrap: wrap; gap: 0.75rem; margin-block-end: 0.75rem;">
+          <div>
+            <h3 style="margin: 0; font-size: 1.1rem; color: #1e3a8a;">
+              🔍 פירוט ראיות והשוואת תשובות זהות: ${escapeHtml(pair.studentNameA)} (${escapeHtml(pair.versionLabelA)}) ⟷ ${escapeHtml(pair.studentNameB)} (${escapeHtml(pair.versionLabelB)})
+            </h3>
+            <div style="font-size: 0.86rem; color: var(--text-secondary); margin-block-start: 0.2rem;">
+              ציון קרבה כולל: <strong style="color: var(--primary);">${pair.fullScore.toFixed(2)}</strong> (סכום ln מקורי: <code dir="ltr">${pair.rawNegativeLnSum.toFixed(2)}</code>) •
+              ציון טעויות/קלט חופשי זהה: <strong style="color: var(--danger);">${pair.suspiciousOnlyScore.toFixed(2)}</strong> •
+              סה"כ סעיפים זהים: <strong>${pair.sharedItemsCount}</strong> (מתוכם <strong style="color: var(--danger);">${pair.sharedWrongCount} טעויות זהות</strong>)
+            </div>
+          </div>
+          <button type="button" id="btn-close-pair-inspector" class="btn btn-outline btn-sm">✕ סגור פירוט זוג</button>
+        </div>
+        <div class="table-responsive" style="max-block-size: 320px; overflow-y: auto;">
+          <table class="data-table" style="font-size: 0.85rem;">
+            <thead>
+              <tr>
+                <th>שאלה וסעיף</th>
+                <th>התשובה הזהה של שני התלמידים</th>
+                <th>סוג התאמה</th>
+                <th>שכיחות בכיתה (p)</th>
+                <th>ln(p)</th>
+                <th>תרומה לציון |ln(p)|</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    inspectorEl.classList.remove('hidden');
+    const closeBtn = document.getElementById('btn-close-pair-inspector');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        inspectorEl.classList.add('hidden');
+      });
+    }
+  }
+
+  function renderCollusionMatrixModalContent() {
+    if (!currentCollusionData) return;
+    const data = currentCollusionData;
+    const contentEl = document.getElementById('exam-collusion-content');
+    const isSuspMode = currentCollusionMode === 'suspicious';
+
+    document.getElementById('dialog-collusion-title').textContent = `🕵️ בדיקת העתקות (מטריצת קרבה): ${data.exam.title}`;
+    document.getElementById('dialog-collusion-subtitle').textContent =
+      `עודכן: ${data.generatedAt} • נבחנים במטריצה: ${data.studentCount} • סה"כ תתי-סעיפים שנבדקו: ${data.totalSubItems}`;
+
+    if (data.studentCount < 2) {
+      contentEl.innerHTML = `
+        <div class="alert alert-warning" style="text-align: center; padding: 1.5rem;">
+          נדרשים לפחות <strong>2 תלמידים</strong> שהגישו או החלו לענות על המבחן כדי לחשב מטריצת קרבה בין זוגות תלמידים.
+        </div>
+      `;
+      return;
+    }
+
+    const maxScore = isSuspMode ? data.maxSuspiciousScore || 1 : data.maxFullScore || 1;
+
+    const headerColsHtml = data.students
+      .map(
+        (s, idx) => `
+        <th style="text-align: center; font-size: 0.8rem; min-inline-size: 92px;">
+          <div>(${idx + 1}) ${escapeHtml(s.studentName)}</div>
+          <div style="font-size: 0.72rem; font-weight: 400; color: var(--text-muted);">${escapeHtml(s.versionLabel)} | ציון ${s.totalScore}</div>
+        </th>
+      `
+      )
+      .join('');
+
+    const matrixRowsHtml = data.students
+      .map((sRow, i) => {
+        const cellsHtml = data.students
+          .map((_, j) => {
+            const cell = data.matrix[i][j];
+            if (!cell || cell.isSelf) {
+              return `<td style="background: #f1f5f9; text-align: center; color: #94a3b8; font-weight: 700; vertical-align: middle;">—</td>`;
+            }
+
+            const scoreVal = isSuspMode ? cell.suspiciousOnlyScore : cell.fullScore;
+            const ratio = maxScore > 0 ? Math.min(1, scoreVal / maxScore) : 0;
+
+            let cellBg = '#ffffff';
+            let textColor = '#0f172a';
+            if (scoreVal > 0) {
+              if (ratio >= 0.75 || cell.suspicionLevel === 'high') {
+                cellBg = '#fee2e2';
+                textColor = '#991b1b';
+              } else if (ratio >= 0.45 || cell.suspicionLevel === 'medium') {
+                cellBg = '#fef3c7';
+                textColor = '#92400e';
+              } else {
+                cellBg = '#f0fdf4';
+                textColor = '#166534';
+              }
+            }
+
+            const subNote =
+              cell.sharedWrongCount > 0
+                ? `<div style="font-size: 0.7rem; color: var(--danger); font-weight: 700;">${cell.sharedWrongCount} טעויות זהות</div>`
+                : `<div style="font-size: 0.7rem; color: var(--text-muted);">${cell.sharedItemsCount} סעיפים זהים</div>`;
+
+            return `
+              <td
+                class="collusion-matrix-cell"
+                data-a="${cell.attemptIdA}"
+                data-b="${cell.attemptIdB}"
+                title="לחצו לפירוט הסעיפים הזהים בין ${escapeHtml(cell.studentNameA)} ו-${escapeHtml(cell.studentNameB)}"
+                style="background: ${cellBg}; color: ${textColor}; text-align: center; cursor: pointer; vertical-align: middle; transition: transform 0.1s ease;"
+              >
+                <div style="font-size: 1.02rem; font-weight: 800; font-family: var(--font-mono);">${scoreVal.toFixed(2)}</div>
+                ${subNote}
+              </td>
+            `;
+          })
+          .join('');
+
+        return `
+          <tr>
+            <th style="white-space: nowrap; text-align: right; background: var(--bg-subtle);">
+              <div>(${i + 1}) <strong>${escapeHtml(sRow.studentName)}</strong></div>
+              <div style="font-size: 0.74rem; font-weight: 400; color: var(--text-secondary);">
+                ${escapeHtml(sRow.versionLabel)} • ציון: ${sRow.totalScore}
+              </div>
+            </th>
+            ${cellsHtml}
+          </tr>
+        `;
+      })
+      .join('');
+
+    const sortedPairs = (data.topPairs || [])
+      .slice()
+      .sort((a, b) =>
+        isSuspMode
+          ? b.suspiciousOnlyScore - a.suspiciousOnlyScore || b.fullScore - a.fullScore
+          : b.fullScore - a.fullScore || b.suspiciousOnlyScore - a.suspiciousOnlyScore
+      );
+
+    const topPairsRowsHtml = sortedPairs
+      .map((p, idx) => {
+        const badgeClass =
+          p.suspicionLevel === 'high'
+            ? 'status-disqualified'
+            : p.suspicionLevel === 'medium'
+            ? 'status-expired'
+            : 'status-submitted';
+
+        return `
+          <tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td><strong>${escapeHtml(p.studentNameA)}</strong> <span class="brand-badge" style="font-size: 0.72rem;">${escapeHtml(p.versionLabelA)}</span></td>
+            <td><strong>${escapeHtml(p.studentNameB)}</strong> <span class="brand-badge" style="font-size: 0.72rem;">${escapeHtml(p.versionLabelB)}</span></td>
+            <td>
+              <strong style="font-size: 1.05rem; color: var(--primary); font-family: var(--font-mono);">${p.fullScore.toFixed(2)}</strong>
+              <span style="font-size: 0.76rem; color: var(--text-muted);" dir="ltr">(Σln = ${p.rawNegativeLnSum.toFixed(2)})</span>
+            </td>
+            <td><strong style="font-size: 1.02rem; color: var(--danger); font-family: var(--font-mono);">${p.suspiciousOnlyScore.toFixed(2)}</strong></td>
+            <td>
+              <strong>${p.sharedItemsCount}</strong> סעיפים זהים
+              ${p.sharedWrongCount > 0 ? `<span style="color: var(--danger); font-weight: 700;"> (${p.sharedWrongCount} טעויות זהות!)</span>` : ''}
+            </td>
+            <td><span class="status-badge ${badgeClass}">${escapeHtml(p.suspicionLabel)}</span></td>
+            <td>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm btn-inspect-collusion-pair"
+                data-a="${p.attemptIdA}"
+                data-b="${p.attemptIdB}"
+              >
+                🔍 פירוט ראיות
+              </button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    contentEl.innerHTML = `
+      <h3 style="margin: 0 0 0.6rem; font-size: 1.08rem;">
+        1. המטריצה הריבועית (${isSuspMode ? 'ציון טעויות זהות וקלטים חופשיים בלבד' : 'המודל המלא: סכום |ln(p)| על כל התשובות הזהות'})
+      </h3>
+      <div class="table-responsive" style="margin-block-end: 1.5rem;">
+        <table class="data-table" style="font-size: 0.86rem;">
+          <thead>
+            <tr>
+              <th>תלמיד/ה</th>
+              ${headerColsHtml}
+            </tr>
+          </thead>
+          <tbody>${matrixRowsHtml}</tbody>
+        </table>
+      </div>
+
+      <h3 style="margin: 0 0 0.6rem; font-size: 1.08rem;">2. דירוג זוגות התלמידים בעלי ציון הקרבה הגבוה ביותר</h3>
+      <div class="table-responsive">
+        <table class="data-table" style="font-size: 0.86rem;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>תלמיד/ה א'</th>
+              <th>תלמיד/ה ב'</th>
+              <th>ציון קרבה כולל Σ|ln(p)|</th>
+              <th>ציון טעויות/קלט חופשי זהה</th>
+              <th>סעיפים זהים</th>
+              <th>רמת חשד</th>
+              <th>בדיקת ראיות</th>
+            </tr>
+          </thead>
+          <tbody>${topPairsRowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+
+    contentEl.querySelectorAll('.collusion-matrix-cell, .btn-inspect-collusion-pair').forEach((el) => {
+      el.addEventListener('click', () => {
+        const a = parseInt(el.dataset.a, 10);
+        const b = parseInt(el.dataset.b, 10);
+        renderCollusionPairInspector(a, b);
+      });
+    });
+  }
+
+  const btnCollusionPdf = document.getElementById('btn-collusion-download-pdf');
+  if (btnCollusionPdf) {
+    btnCollusionPdf.addEventListener('click', () => {
+      const targetId = activeCollusionExamId || selectedExamId;
+      if (!targetId) return;
+      window.open(
+        `/api/admin/exams/${targetId}/collusion-pdf?mode=${encodeURIComponent(currentCollusionMode)}&adminPassword=${encodeURIComponent(adminPassword)}`,
+        '_blank'
+      );
+    });
+  }
+
+  const btnCollusionCsv = document.getElementById('btn-collusion-download-csv');
+  if (btnCollusionCsv) {
+    btnCollusionCsv.addEventListener('click', () => {
+      const targetId = activeCollusionExamId || selectedExamId;
+      if (!targetId) return;
+      window.open(
+        `/api/admin/exams/${targetId}/collusion-csv?adminPassword=${encodeURIComponent(adminPassword)}`,
+        '_blank'
+      );
     });
   }
 
