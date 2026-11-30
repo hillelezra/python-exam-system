@@ -356,6 +356,40 @@ async function runVerification() {
     assert.strictEqual(String(qrRes.data).includes('<svg'), true, 'QR endpoint must return valid SVG');
     console.log('✅ Mobile QR code SVG endpoint verified.');
 
+    // Verify Statistical Report endpoints (JSON, PDF/HTML, and Excel CSV)
+    const statsJsonRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/stats`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(statsJsonRes.status, 200);
+    assert.ok(statsJsonRes.data.stats, 'Stats JSON must return stats object');
+    assert.strictEqual(statsJsonRes.data.stats.counts.completed >= 1, true);
+    assert.strictEqual(statsJsonRes.data.stats.questionStats.length, 7);
+
+    const statsPdfRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/stats-pdf`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(statsPdfRes.status, 200);
+    assert.strictEqual(String(statsPdfRes.data).includes('דוח סטטיסטי'), true);
+
+    const statsCsvRes = await requestJson(
+      baseUrl,
+      'GET',
+      `/api/admin/exams/${grade9Exam.id}/stats-csv`,
+      null,
+      adminHeaders
+    );
+    assert.strictEqual(statsCsvRes.status, 200);
+    assert.strictEqual(String(statsCsvRes.data).includes('ממוצע ציונים'), true);
+    console.log('✅ Exam & per-question statistical report (JSON, PDF, CSV) verified.');
+
     // Verify PDF/Print report generation endpoint
     const pdfReportRes = await requestJson(
       baseUrl,

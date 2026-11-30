@@ -72,6 +72,8 @@
   const dialogPythonTester = document.getElementById('dialog-python-tester');
   const dialogSmtpSettings = document.getElementById('dialog-smtp-settings');
   const dialogQrCode = document.getElementById('dialog-qr-code');
+  const dialogExamStats = document.getElementById('dialog-exam-stats');
+  let activeStatsExamId = null;
 
   const VERSION_LABELS = {
     1: "גרסה א'",
@@ -262,9 +264,14 @@
                 ${avgBadge}
               </td>
               <td>
-                <button type="button" class="btn btn-primary btn-sm open-exam-page-btn" data-id="${e.id}">
-                  📂 כניסה לדף המבחן (שאלות ונבחנים)
-                </button>
+                <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-sm open-exam-page-btn" data-id="${e.id}">
+                    📂 כניסה לדף המבחן
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm open-exam-stats-btn" data-id="${e.id}">
+                    📈 דוח סטטיסטי
+                  </button>
+                </div>
               </td>
             </tr>
           `;
@@ -289,6 +296,12 @@
       tbody.querySelectorAll('.open-exam-page-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           openExamPage(parseInt(btn.dataset.id, 10));
+        });
+      });
+
+      tbody.querySelectorAll('.open-exam-stats-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openExamStatisticsModal(parseInt(btn.dataset.id, 10));
         });
       });
     } catch (_) {}
@@ -709,6 +722,320 @@
       '_blank'
     );
   });
+
+  const btnOpenExamStats = document.getElementById('btn-open-exam-stats');
+  if (btnOpenExamStats) {
+    btnOpenExamStats.addEventListener('click', () => {
+      if (selectedExamId) openExamStatisticsModal(selectedExamId);
+    });
+  }
+
+  // =========================================================
+  // COMPREHENSIVE STATISTICAL REPORT MODAL (EXAM & QUESTIONS)
+  // =========================================================
+  async function openExamStatisticsModal(examId) {
+    if (!dialogExamStats) return;
+    activeStatsExamId = examId;
+    const contentEl = document.getElementById('exam-stats-content');
+    document.getElementById('dialog-stats-title').textContent = '📈 דוח סטטיסטי למבחן ולשאלות';
+    document.getElementById('dialog-stats-subtitle').textContent = 'מחשב נתונים סטטיסטיים...';
+    contentEl.innerHTML = '<div style="padding: 2rem; text-align: center;">טוען ומחשב דוח סטטיסטי מפורט...</div>';
+    dialogExamStats.showModal();
+
+    try {
+      const res = await adminFetch(`/api/admin/exams/${examId}/stats`);
+      if (!res.ok) {
+        contentEl.innerHTML = '<div class="alert alert-danger">שגיאה בטעינת הדוח הסטטיסטי.</div>';
+        return;
+      }
+      const { stats } = await res.json();
+      renderStatisticalReportModalContent(stats);
+    } catch (_) {
+      contentEl.innerHTML = '<div class="alert alert-danger">שגיאת תקשורת בטעינת הדוח הסטטיסטי.</div>';
+    }
+  }
+
+  function renderStatisticalReportModalContent(stats) {
+    const { exam, counts, overall, distribution, versionStats, sectionStats, questionStats, generatedAt } = stats;
+    document.getElementById('dialog-stats-title').textContent = `📈 דוח סטטיסטי: ${exam.title}`;
+    document.getElementById('dialog-stats-subtitle').textContent =
+      `עודכן: ${generatedAt} • סה"כ נבחנים: ${counts.total} (הגישו: ${counts.completed} | פעילים כעת: ${counts.active} | נפסלו: ${counts.disqualified})`;
+
+    const distRowsHtml = (distribution || [])
+      .map(
+        (b) => `
+        <tr>
+          <td><strong>${escapeHtml(b.label)}</strong></td>
+          <td><strong>${b.count}</strong> תלמידים</td>
+          <td style="min-inline-size: 220px;">
+            <div style="display: flex; align-items: safe center; gap: 0.65rem;">
+              <div style="flex: 1; block-size: 12px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                <div style="inline-size: ${b.percent}%; block-size: 100%; background: ${b.color}; border-radius: 999px;"></div>
+              </div>
+              <strong style="min-inline-size: 46px;">${b.percent}%</strong>
+            </div>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const versionRowsHtml = (versionStats || [])
+      .map(
+        (v) => `
+        <tr>
+          <td><span class="brand-badge">${escapeHtml(v.label)}</span></td>
+          <td><strong>${v.completedCount}</strong> (פעילים: ${v.activeCount})</td>
+          <td><strong style="color: var(--primary); font-size: 1.05rem;">${v.avgScore}</strong></td>
+          <td>${v.minScore} – ${v.maxScore}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const sectionRowsHtml = (sectionStats || [])
+      .map(
+        (s) => `
+        <tr>
+          <td><strong>${escapeHtml(s.title)}</strong></td>
+          <td><strong>${s.avgScore}</strong> / ${s.maxPoints} נק'</td>
+          <td>
+            <div style="display: flex; align-items: safe center; gap: 0.5rem;">
+              <div style="inline-size: 110px; block-size: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                <div style="inline-size: ${s.successRate}%; block-size: 100%; background: var(--primary);"></div>
+              </div>
+              <strong>${s.successRate}%</strong>
+            </div>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const highlightsHtml =
+      overall.easiestQuestion && overall.hardestQuestion && counts.completed > 0
+        ? `
+          <div class="grid-2" style="margin-block-end: 1.25rem;">
+            <div class="alert alert-success" style="margin: 0;">
+              <strong>🌟 השאלה עם אחוז ההצלחה הגבוה ביותר:</strong><br>
+              ${escapeHtml(overall.easiestQuestion.title)} (<strong>${overall.easiestQuestion.successRate}%</strong> הצלחה ממוצעת)
+            </div>
+            <div class="alert alert-warning" style="margin: 0;">
+              <strong>🎯 השאלה המאתגרת ביותר במבחן:</strong><br>
+              ${escapeHtml(overall.hardestQuestion.title)} (<strong>${overall.hardestQuestion.successRate}%</strong> הצלחה ממוצעת)
+            </div>
+          </div>
+        `
+        : '';
+
+    const questionsCardsHtml = (questionStats || [])
+      .map((q) => {
+        const barColor =
+          q.successRate >= 80
+            ? 'var(--success)'
+            : q.successRate >= 60
+            ? 'var(--primary)'
+            : 'var(--danger)';
+
+        const subItemsRows = (q.subItems || [])
+          .map((sub) => {
+            const wrongAnswered = Math.max(0, sub.wrongCount - sub.unansweredCount);
+            return `
+              <tr>
+                <td><strong>${escapeHtml(sub.label)}</strong></td>
+                <td>${sub.answeredCount} מתוך ${counts.completed} (<strong>${sub.selectionRate}%</strong>)</td>
+                <td style="color: var(--success); font-weight: 700;">${sub.correctCount}</td>
+                <td style="color: var(--warning); font-weight: 700;">${sub.partialCount}</td>
+                <td style="color: var(--danger); font-weight: 700;">${wrongAnswered}</td>
+                <td>
+                  <div style="display: flex; align-items: safe center; gap: 0.45rem;">
+                    <div style="inline-size: 80px; block-size: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+                      <div style="inline-size: ${sub.accuracyAmongAnswered}%; block-size: 100%; background: ${sub.accuracyAmongAnswered >= 75 ? 'var(--success)' : sub.accuracyAmongAnswered >= 50 ? 'var(--primary)' : 'var(--danger)'};"></div>
+                    </div>
+                    <strong>${sub.accuracyAmongAnswered}%</strong>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        return `
+          <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.15rem; margin-block-end: 1rem; background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-block-end: 0.75rem;">
+              <div style="flex: 1; min-inline-size: 240px;">
+                <h3 style="margin: 0 0 0.25rem; font-size: 1.08rem; color: #1e3a8a;">${escapeHtml(q.title)}</h3>
+                <div style="font-size: 0.84rem; color: var(--text-secondary);">
+                  רמת קושי בפועל: <strong>${escapeHtml(q.difficultyLabel)}</strong> •
+                  <span style="color: var(--success); font-weight: 700;">ניקוד מלא: ${q.fullScoreCount} (${q.fullScorePercent}%)</span> |
+                  <span style="color: var(--warning); font-weight: 700;">ניקוד חלקי: ${q.partialScoreCount} (${q.partialScorePercent}%)</span> |
+                  <span style="color: var(--danger); font-weight: 700;">ציון 0: ${q.zeroScoreCount} (${q.zeroScorePercent}%)</span>
+                </div>
+              </div>
+              <div style="text-align: left; min-inline-size: 190px;">
+                <div style="font-weight: 800; font-size: 1rem; color: var(--primary);">
+                  ממוצע: ${q.avgScore} / ${q.maxPoints} נק' (${q.successRate}%)
+                </div>
+                <div style="inline-size: 100%; block-size: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-block-start: 0.3rem;">
+                  <div style="inline-size: ${q.successRate}%; block-size: 100%; background: ${barColor};"></div>
+                </div>
+              </div>
+            </div>
+
+            ${
+              subItemsRows
+                ? `<div class="table-responsive">
+                     <table class="data-table" style="font-size: 0.86rem;">
+                       <thead>
+                         <tr>
+                           <th>תת-סעיף בשאלה</th>
+                           <th>מספר עונים / שיעור בחירה</th>
+                           <th>✅ תשובה מלאה</th>
+                           <th>⚠️ ניקוד חלקי</th>
+                           <th>❌ תשובה שגויה</th>
+                           <th>% הצלחה לעונים על הסעיף</th>
+                         </tr>
+                       </thead>
+                       <tbody>${subItemsRows}</tbody>
+                     </table>
+                   </div>`
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    document.getElementById('exam-stats-content').innerHTML = `
+      <div class="grid-stats" style="margin-block-end: 1.25rem;">
+        <div class="stat-card" style="background: var(--primary-soft); border-color: #93c5fd;">
+          <div class="stat-value">${overall.avgScore}</div>
+          <div class="stat-label" style="font-weight: 700; color: #1e3a8a;">ממוצע ציונים במבחן</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${overall.medianScore}</div>
+          <div class="stat-label">חציון (Median)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${overall.stdDev}</div>
+          <div class="stat-label">סטיית תקן</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="font-size: 1.35rem;">${overall.minScore} – ${overall.maxScore}</div>
+          <div class="stat-label">טווח ציונים (מינ'–מקס')</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" style="color: var(--success);">${overall.passRate}%</div>
+          <div class="stat-label">אחוז עוברים (${overall.passCount} תלמידים)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">${overall.avgDurationMinutes} דק'</div>
+          <div class="stat-label">זמן פתרון ממוצע</div>
+        </div>
+      </div>
+
+      ${highlightsHtml}
+
+      <div class="grid-2" style="margin-block-end: 1.5rem;">
+        <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem;">
+          <h3 style="margin: 0 0 0.65rem; font-size: 1.05rem;">📊 התפלגות ציונים במבחן</h3>
+          <div class="table-responsive">
+            <table class="data-table" style="font-size: 0.88rem;">
+              <thead>
+                <tr>
+                  <th>טווח ציונים</th>
+                  <th>מספר תלמידים</th>
+                  <th>שיעור מהמגישים</th>
+                </tr>
+              </thead>
+              <tbody>${distRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+          ${
+            versionRowsHtml
+              ? `<div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem;">
+                   <h3 style="margin: 0 0 0.65rem; font-size: 1.05rem;">🎲 השוואה לפי גרסאות המבחן (א'–ד')</h3>
+                   <div class="table-responsive">
+                     <table class="data-table" style="font-size: 0.86rem;">
+                       <thead>
+                         <tr>
+                           <th>גרסה</th>
+                           <th>מגישים</th>
+                           <th>ציון ממוצע</th>
+                           <th>טווח ציונים</th>
+                         </tr>
+                       </thead>
+                       <tbody>${versionRowsHtml}</tbody>
+                     </table>
+                   </div>
+                 </div>`
+              : ''
+          }
+          ${
+            sectionRowsHtml
+              ? `<div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1rem;">
+                   <h3 style="margin: 0 0 0.65rem; font-size: 1.05rem;">📑 ביצועים לפי חלקי המבחן</h3>
+                   <div class="table-responsive">
+                     <table class="data-table" style="font-size: 0.86rem;">
+                       <thead>
+                         <tr>
+                           <th>חלק במבחן</th>
+                           <th>ניקוד ממוצע</th>
+                           <th>אחוז הצלחה</th>
+                         </tr>
+                       </thead>
+                       <tbody>${sectionRowsHtml}</tbody>
+                     </table>
+                   </div>
+                 </div>`
+              : ''
+          }
+        </div>
+      </div>
+
+      <h2 style="font-size: 1.2rem; margin-block: 1.25rem 0.85rem;">📋 ניתוח סטטיסטי מפורט לכל שאלה ולכל סעיף פנימי</h2>
+      <div>${questionsCardsHtml}</div>
+    `;
+  }
+
+  const btnStatsPdf = document.getElementById('btn-stats-download-pdf');
+  if (btnStatsPdf) {
+    btnStatsPdf.addEventListener('click', () => {
+      const targetId = activeStatsExamId || selectedExamId;
+      if (!targetId) return;
+      window.open(
+        `/api/admin/exams/${targetId}/stats-pdf?adminPassword=${encodeURIComponent(adminPassword)}`,
+        '_blank'
+      );
+    });
+  }
+
+  const btnStatsHtml = document.getElementById('btn-stats-download-html');
+  if (btnStatsHtml) {
+    btnStatsHtml.addEventListener('click', () => {
+      const targetId = activeStatsExamId || selectedExamId;
+      if (!targetId) return;
+      window.open(
+        `/api/admin/exams/${targetId}/stats-pdf?download=1&adminPassword=${encodeURIComponent(adminPassword)}`,
+        '_blank'
+      );
+    });
+  }
+
+  const btnStatsCsv = document.getElementById('btn-stats-download-csv');
+  if (btnStatsCsv) {
+    btnStatsCsv.addEventListener('click', () => {
+      const targetId = activeStatsExamId || selectedExamId;
+      if (!targetId) return;
+      window.open(
+        `/api/admin/exams/${targetId}/stats-csv?adminPassword=${encodeURIComponent(adminPassword)}`,
+        '_blank'
+      );
+    });
+  }
 
   function renderExamQuestionsList(questions) {
     const typeNames = {

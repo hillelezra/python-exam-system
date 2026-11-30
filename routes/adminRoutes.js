@@ -4,6 +4,11 @@ const { checkPythonStatus, runPythonCode } = require('../utils/pythonRunner');
 const { getNetworkAccessInfo } = require('../utils/networkTunnel');
 const { syncExamShortcuts } = require('../utils/shortcutSync');
 const { gradeExamAttempt } = require('../utils/grader');
+const {
+  computeExamStatistics,
+  buildPrintableStatsHtml,
+  buildStatsCsv
+} = require('../utils/statsCalculator');
 
 const router = express.Router();
 
@@ -404,6 +409,72 @@ router.get('/exams/:id/attempts', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בטעינת רשימת הנבחנים: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/stats
+ * Returns comprehensive exam-level and per-question / per-sub-item statistics in JSON.
+ */
+router.get('/exams/:id/stats', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const stats = await computeExamStatistics(examId);
+    if (!stats) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+    res.json({ stats });
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בחישוב הדוח הסטטיסטי: ' + err.message });
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/stats-pdf
+ * Opens a print-ready A4 PDF view (or downloads standalone HTML report if ?download=1) of the statistical report.
+ */
+router.get('/exams/:id/stats-pdf', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const stats = await computeExamStatistics(examId);
+    if (!stats) {
+      return res.status(404).send('המבחן לא נמצא.');
+    }
+    const isDownload = req.query.download === '1';
+    const html = buildPrintableStatsHtml(stats, !isDownload);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (isDownload) {
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="exam-${examId}-statistics-report.html"`
+      );
+    }
+    res.send(html);
+  } catch (err) {
+    res.status(500).send('שגיאה בהפקת דוח סטטיסטי להדפסה: ' + err.message);
+  }
+});
+
+/**
+ * GET /api/admin/exams/:id/stats-csv
+ * Exports the full statistical report (exam KPIs, distribution, versions, questions, and sub-items) to an Excel CSV.
+ */
+router.get('/exams/:id/stats-csv', async (req, res) => {
+  try {
+    const examId = parseInt(req.params.id, 10);
+    await getFormattedAttemptsForExam(examId);
+    const stats = await computeExamStatistics(examId);
+    if (!stats) {
+      return res.status(404).json({ error: 'המבחן לא נמצא.' });
+    }
+    const csvContent = buildStatsCsv(stats);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="exam-${examId}-statistics.csv"`);
+    res.send(csvContent);
+  } catch (err) {
+    res.status(500).json({ error: 'שגיאה בייצוא הדוח הסטטיסטי: ' + err.message });
   }
 });
 

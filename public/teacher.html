@@ -158,6 +158,7 @@
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
               <button type="button" id="btn-refresh-attempts" class="btn btn-outline btn-sm">🔄 רענן רשימה</button>
+              <button type="button" id="btn-open-exam-stats" class="btn btn-primary btn-sm">📈 דוח סטטיסטי (מבחן ושאלות)</button>
               <button type="button" id="btn-export-exam-csv" class="btn btn-success btn-sm">📊 ייצוא ציונים לאקסל (CSV)</button>
             </div>
           </div>
@@ -446,6 +447,29 @@ else:
       <div class="dialog-actions" style="justify-content: center;">
         <button type="button" id="btn-qr-modal-copy" class="btn btn-primary">📋 העתק קישור</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- ==========================================
+       MODAL 7: COMPREHENSIVE STATISTICAL REPORT (EXAM & PER-QUESTION)
+       ========================================== -->
+  <dialog id="dialog-exam-stats" aria-labelledby="dialog-stats-title" style="max-inline-size: min(1040px, 96dvw);">
+    <div class="dialog-inner">
+      <div class="dialog-header" style="flex-wrap: wrap;">
+        <div>
+          <h1 id="dialog-stats-title" style="margin: 0;">📈 דוח סטטיסטי למבחן ולשאלות</h1>
+          <div id="dialog-stats-subtitle" style="font-size: 0.85rem; color: var(--text-secondary); margin-block-start: 0.2rem;"></div>
+        </div>
+        <div style="display: flex; align-items: safe center; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" id="btn-stats-download-pdf" class="btn btn-primary btn-sm">📄 הורד / שמור דוח כ-PDF</button>
+          <button type="button" id="btn-stats-download-html" class="btn btn-outline btn-sm">📥 הורד קובץ דוח</button>
+          <button type="button" id="btn-stats-download-csv" class="btn btn-success btn-sm">📊 הורד סטטיסטיקה לאקסל (CSV)</button>
+          <form method="dialog" style="margin: 0;">
+            <button value="close" class="btn btn-outline btn-sm">✕ סגור</button>
+          </form>
+        </div>
+      </div>
+      <div id="exam-stats-content"></div>
     </div>
   </dialog>
 
