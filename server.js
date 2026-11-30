@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const { initDb } = require('./db/database');
 const { seedDefaultExamIfNeeded } = require('./db/seed');
+const { syncExamShortcuts } = require('./utils/shortcutSync');
 const { checkPythonStatus } = require('./utils/pythonRunner');
 const { getNetworkAccessInfo, startPublicMobileTunnel } = require('./utils/networkTunnel');
 const studentRoutes = require('./routes/studentRoutes');
@@ -16,6 +17,7 @@ app.use(express.urlencoded({ extended: true }));
 
 initDb();
 seedDefaultExamIfNeeded(false);
+syncExamShortcuts();
 
 app.use('/api', studentRoutes);
 app.use('/api/admin', adminRoutes);

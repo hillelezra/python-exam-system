@@ -2,6 +2,7 @@ const express = require('express');
 const { db } = require('../db/database');
 const { checkPythonStatus, runPythonCode } = require('../utils/pythonRunner');
 const { getNetworkAccessInfo } = require('../utils/networkTunnel');
+const { syncExamShortcuts } = require('../utils/shortcutSync');
 const { gradeExamAttempt } = require('../utils/grader');
 
 const router = express.Router();
@@ -569,6 +570,7 @@ router.post('/exams/import', (req, res) => {
     });
 
     const newExamId = importTx();
+    syncExamShortcuts();
     res.json({ ok: true, examId: newExamId, message: 'המבחן יובא בהצלחה למאגר!' });
   } catch (err) {
     res.status(500).json({ error: 'שגיאה בייבוא המבחן: ' + err.message });
@@ -602,6 +604,7 @@ router.post('/exams', (req, res) => {
     `)
     .run(title, description, durationMinutes, maxViolations, JSON.stringify(sections));
 
+  syncExamShortcuts();
   res.json({ ok: true, examId: info.lastInsertRowid });
 });
 
@@ -631,6 +634,7 @@ router.put('/exams/:id', (req, res) => {
     WHERE id = ?
   `).run(title, description, durationMinutes, maxViolations, isOpen, JSON.stringify(sections), examId);
 
+  syncExamShortcuts();
   res.json({ ok: true });
 });
 
@@ -640,6 +644,7 @@ router.put('/exams/:id', (req, res) => {
 router.delete('/exams/:id', (req, res) => {
   const examId = parseInt(req.params.id, 10);
   db.prepare('DELETE FROM exams WHERE id = ?').run(examId);
+  syncExamShortcuts();
   res.json({ ok: true });
 });
 
