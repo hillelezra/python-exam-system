@@ -634,7 +634,7 @@ router.put('/exams/:id', (req, res) => {
     WHERE id = ?
   `).run(title, description, durationMinutes, maxViolations, isOpen, JSON.stringify(sections), examId);
 
-  syncExamShortcuts();
+  syncExamShortcuts(examId);
   res.json({ ok: true });
 });
 
