@@ -472,7 +472,7 @@
     if (attempts.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; padding: 1.75rem; color: var(--text-secondary);">
+          <td colspan="8" style="text-align: center; padding: 1.75rem; color: var(--text-secondary);">
             עדיין לא בוצעו מבחנים. העתיקו את הקישור הישיר למעלה ושלחו לתלמידים – כל תלמיד שיגיש יופיע ויישמר כאן אוטומטית.
           </td>
         </tr>
@@ -531,6 +531,54 @@
           ? 'background: #fffbeb;'
           : '';
 
+        const prog = a.progress || {
+          totalRequired: 0,
+          totalAnswered: 0,
+          percent: 0,
+          questionsCompleted: 0,
+          totalQuestions: 0,
+          perQuestion: []
+        };
+        const barColor =
+          prog.percent >= 100
+            ? 'var(--success)'
+            : prog.percent >= 50
+            ? 'var(--primary)'
+            : '#f59e0b';
+
+        const questionChipsHtml = (prog.perQuestion || [])
+          .map((pq) => {
+            const chipStyle =
+              pq.status === 'done'
+                ? 'background:#dcfce7; color:#166534; border:1px solid #86efac;'
+                : pq.status === 'partial'
+                ? 'background:#dbeafe; color:#1e40af; border:1px solid #93c5fd;'
+                : 'background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;';
+            const icon = pq.status === 'done' ? '✓ ' : pq.status === 'partial' ? '⏳ ' : '';
+            return `<span title="${escapeHtml(pq.title)}: נענו ${pq.answered} מתוך ${pq.required} סעיפים נדרשים" style="display:inline-block; font-size:0.73rem; font-weight:700; padding:0.12rem 0.42rem; border-radius:999px; ${chipStyle}">${icon}${escapeHtml(pq.label)}: ${pq.answered}/${pq.required}</span>`;
+          })
+          .join(' ');
+
+        const progressCellHtml = `
+          <div style="min-inline-size: 210px;">
+            <div style="display: flex; justify-content: space-between; align-items: safe center; font-size: 0.8rem; margin-block-end: 0.25rem;">
+              <strong>${prog.percent}% (${prog.totalAnswered}/${prog.totalRequired} סעיפים)</strong>
+              <span style="color: var(--text-muted); font-size: 0.76rem;">${prog.questionsCompleted}/${prog.totalQuestions} שאלות</span>
+            </div>
+            <div style="inline-size: 100%; block-size: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-block-end: 0.4rem;">
+              <div style="inline-size: ${prog.percent}%; block-size: 100%; background: ${barColor}; border-radius: 999px; transition: inline-size 0.3s ease;"></div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.25rem;">
+              ${questionChipsHtml}
+            </div>
+          </div>
+        `;
+
+        const scoreCellHtml =
+          a.status === 'active'
+            ? `<span style="font-size: 0.85rem; color: var(--text-secondary);">בביצוע (${prog.percent}%)</span>`
+            : `<span style="font-size: 1.2rem; font-weight: 800; color: var(--primary);">${Number(a.total_score || 0)}</span> / 100`;
+
         return `
           <tr style="${rowBg}">
             <td>
@@ -546,16 +594,17 @@
               ${escapeHtml(timeOrDateStr)}
               ${extGrantedBadge}
             </td>
+            <td>${progressCellHtml}</td>
             <td>
               <strong>${a.violations_count}</strong>
               ${a.disqualification_reason ? `<div style="font-size: 0.78rem; color: var(--danger);">${escapeHtml(a.disqualification_reason)}</div>` : ''}
             </td>
             <td>${secSummary || '—'}</td>
-            <td><span style="font-size: 1.2rem; font-weight: 800; color: var(--primary);">${Number(a.total_score || 0)}</span> / 100</td>
+            <td>${scoreCellHtml}</td>
             <td>
               <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
                 <button type="button" class="btn btn-outline btn-sm inspect-attempt-btn" data-id="${a.id}">
-                  🔍 דוח תשובות מלא
+                  ${a.status === 'active' ? '🔍 צפייה בהתקדמות ובתשובות' : '🔍 דוח תשובות מלא'}
                 </button>
                 ${manualExtendBtnHtml}
                 ${reopenBtnHtml}

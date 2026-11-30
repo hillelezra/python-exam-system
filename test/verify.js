@@ -169,7 +169,10 @@ async function runVerification() {
     const savedAttempt = examPageRes.data.exam.attempts.find((a) => a.id === attemptId);
     assert.ok(savedAttempt, 'Completed attempt must be saved in the exam page attempts list');
     assert.strictEqual(savedAttempt.total_score, 99);
-    console.log('✅ Exam page attempts list & post-exam full report verified.');
+    assert.ok(savedAttempt.progress, 'Attempt must include live progress summary');
+    assert.strictEqual(savedAttempt.progress.percent, 100);
+    assert.strictEqual(savedAttempt.progress.perQuestion.length, 6);
+    console.log('✅ Exam page attempts list, live progress tracking & post-exam full report verified.');
 
     // 6. Verify the newly added exam ("פייתון ט מתוקן")
     const pubListRes = await requestJson(baseUrl, 'GET', '/api/public/exams');

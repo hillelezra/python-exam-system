@@ -102,6 +102,132 @@ router.post('/smtp-settings', (req, res) => {
 });
 
 /**
+ * Computes real-time question-by-question progress for a student's attempt based on saved answers_json.
+ */
+function calculateAttemptProgress(questions, answersMap = {}, examVersion = 1) {
+  const verKey = String(examVersion || 1);
+  let totalRequired = 0;
+  let totalAnsweredCapped = 0;
+  let questionsCompleted = 0;
+  const perQuestion = [];
+
+  questions.forEach((q, idx) => {
+    const rawCfg = typeof q.student_config_json === 'string'
+      ? JSON.parse(q.student_config_json || '{}')
+      : (q.student_config || {});
+    const cfg = (rawCfg.versions && rawCfg.versions[verKey]) ? rawCfg.versions[verKey] : rawCfg;
+    const ans = answersMap[q.id] || answersMap[String(q.id)] || {};
+    const qType = q.question_type;
+
+    let required = 1;
+    let totalItems = 1;
+    let answered = 0;
+
+    if (qType === 'input_pair_yes_no') {
+      const items = cfg.items || [];
+      totalItems = items.length || 1;
+      required = Number(cfg.maxBestItems || (items.length >= 3 ? Math.floor((items.length * 2) / 3) : items.length) || 1);
+      for (const it of items) {
+        const itAns = (ans.items && ans.items[it.id]) || {};
+        const hasYes = Array.isArray(itAns.yes) && itAns.yes.some((v) => String(v ?? '').trim() !== '');
+        const hasNo = Array.isArray(itAns.no) && itAns.no.some((v) => String(v ?? '').trim() !== '');
+        if (hasYes && hasNo) {
+          answered += 1;
+        } else if (hasYes || hasNo) {
+          answered += 0.5;
+        }
+      }
+      answered = Math.floor(answered);
+    } else if (qType === 'code_output' || qType === 'io_table') {
+      const items = cfg.items || [];
+      totalItems = items.length || 1;
+      required = Number(cfg.maxBestItems || (items.length >= 3 ? Math.floor((items.length * 2) / 3) : items.length) || 1);
+      for (const it of items) {
+        const val = ans.items && ans.items[it.id] !== undefined ? String(ans.items[it.id]).trim() : '';
+        if (val !== '') answered += 1;
+      }
+    } else if (qType === 'code_trace_and_explain') {
+      const cps = cfg.checkpoints || [];
+      totalItems = cps.length + 1;
+      required = totalItems;
+      for (const cp of cps) {
+        const val = ans.checkpoints && ans.checkpoints[cp.id] !== undefined ? String(ans.checkpoints[cp.id]).trim() : '';
+        if (val !== '') answered += 1;
+      }
+      if (String(ans.explainOptionId || ans.explanation || '').trim() !== '') {
+        answered += 1;
+      }
+    } else if (qType === 'bug_fix') {
+      const sqs = cfg.subQuestions || [];
+      totalItems = sqs.length || 1;
+      required = totalItems;
+      for (const sq of sqs) {
+        const sqAns = (ans.subQuestions && ans.subQuestions[sq.id]) || {};
+        const hasLine = String(sqAns.lineNumber || '').trim() !== '';
+        const hasFix = String(sqAns.selectedFixOptionId || sqAns.fixedCode || '').trim() !== '';
+        if (hasLine && hasFix) answered += 1;
+      }
+    } else if (qType === 'code_completion') {
+      const blanks = cfg.blanks || [];
+      totalItems = blanks.length || 1;
+      required = totalItems;
+      for (const b of blanks) {
+        const val = ans.blanks && ans.blanks[b.id] !== undefined ? String(ans.blanks[b.id]).trim() : '';
+        if (val !== '') answered += 1;
+      }
+    } else if (qType === 'multiple_choice') {
+      if (Array.isArray(cfg.items) && cfg.items.length > 0) {
+        const items = cfg.items;
+        totalItems = items.length;
+        required = Number(cfg.maxBestItems || (items.length >= 3 ? Math.floor((items.length * 2) / 3) : items.length) || 1);
+        for (const it of items) {
+          const val = ans.items && ans.items[it.id] !== undefined ? String(ans.items[it.id]).trim() : '';
+          if (val !== '') answered += 1;
+        }
+      } else {
+        totalItems = 1;
+        required = 1;
+        if (String(ans.selectedOptionId || '').trim() !== '') answered = 1;
+      }
+    } else if (qType === 'boolean') {
+      totalItems = 1;
+      required = 1;
+      if (typeof ans.value === 'boolean') answered = 1;
+    }
+
+    const cappedForQuestion = Math.min(required, answered);
+    totalRequired += required;
+    totalAnsweredCapped += cappedForQuestion;
+    const isDone = answered >= required && required > 0;
+    if (isDone) questionsCompleted += 1;
+
+    perQuestion.push({
+      questionId: q.id,
+      order: q.order_index || idx + 1,
+      label: `ש${q.order_index || idx + 1}`,
+      title: q.title,
+      answered,
+      required,
+      totalItems,
+      status: isDone ? 'done' : answered > 0 ? 'partial' : 'empty'
+    });
+  });
+
+  const percent = totalRequired > 0
+    ? Math.min(100, Math.round((totalAnsweredCapped / totalRequired) * 100))
+    : 0;
+
+  return {
+    totalRequired,
+    totalAnswered: totalAnsweredCapped,
+    percent,
+    questionsCompleted,
+    totalQuestions: questions.length,
+    perQuestion
+  };
+}
+
+/**
  * Helper to auto-expire any active attempts for an exam whose timer has elapsed,
  * and return the formatted attempts list for that exam.
  */
@@ -111,15 +237,12 @@ async function getFormattedAttemptsForExam(examId) {
     .prepare('SELECT * FROM attempts WHERE exam_id = ? ORDER BY id DESC')
     .all(examId);
 
-  let questionsCache = null;
+  const questionsCache = db
+    .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
+    .all(examId);
 
   for (const att of rawAttempts) {
     if (att.status === 'active' && now >= att.expires_at) {
-      if (!questionsCache) {
-        questionsCache = db
-          .prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY order_index ASC, id ASC')
-          .all(examId);
-      }
       const savedAnswers = JSON.parse(att.answers_json || '{}');
       const gradeResult = await gradeExamAttempt(
         questionsCache,
@@ -153,26 +276,30 @@ async function getFormattedAttemptsForExam(examId) {
   return db
     .prepare('SELECT * FROM attempts WHERE exam_id = ? ORDER BY id DESC')
     .all(examId)
-    .map((a) => ({
-      id: a.id,
-      exam_id: a.exam_id,
-      exam_version: a.exam_version || 1,
-      student_name: a.student_name,
-      student_id_number: a.student_id_number,
-      student_email: a.student_email || '',
-      status: a.status,
-      started_at: a.started_at,
-      expires_at: a.expires_at,
-      submitted_at: a.submitted_at,
-      remainingSeconds: a.status === 'active' ? Math.max(0, Math.floor((a.expires_at - now) / 1000)) : 0,
-      violations_count: a.violations_count,
-      disqualification_reason: a.disqualification_reason,
-      extension_requested: Boolean(a.extension_requested),
-      extension_granted_minutes: Number(a.extension_granted_minutes || 0),
-      auto_score: a.auto_score,
-      total_score: a.total_score,
-      section_scores: JSON.parse(a.section_scores_json || '{}')
-    }));
+    .map((a) => {
+      const parsedAnswers = JSON.parse(a.answers_json || '{}');
+      return {
+        id: a.id,
+        exam_id: a.exam_id,
+        exam_version: a.exam_version || 1,
+        student_name: a.student_name,
+        student_id_number: a.student_id_number,
+        student_email: a.student_email || '',
+        status: a.status,
+        started_at: a.started_at,
+        expires_at: a.expires_at,
+        submitted_at: a.submitted_at,
+        remainingSeconds: a.status === 'active' ? Math.max(0, Math.floor((a.expires_at - now) / 1000)) : 0,
+        violations_count: a.violations_count,
+        disqualification_reason: a.disqualification_reason,
+        extension_requested: Boolean(a.extension_requested),
+        extension_granted_minutes: Number(a.extension_granted_minutes || 0),
+        progress: calculateAttemptProgress(questionsCache, parsedAnswers, a.exam_version || 1),
+        auto_score: a.auto_score,
+        total_score: a.total_score,
+        section_scores: JSON.parse(a.section_scores_json || '{}')
+      };
+    });
 }
 
 // =========================================================
@@ -612,6 +739,7 @@ router.get('/attempts/:id', async (req, res) => {
 
   let gradingDetails = JSON.parse(attempt.grading_details_json || '{}');
   let sectionScores = JSON.parse(attempt.section_scores_json || '{}');
+  let displayTotalScore = attempt.total_score;
   if (Object.keys(gradingDetails).length === 0) {
     const liveGrade = await gradeExamAttempt(
       questions,
@@ -621,6 +749,7 @@ router.get('/attempts/:id', async (req, res) => {
     );
     gradingDetails = liveGrade.questionDetails;
     sectionScores = liveGrade.sectionScores;
+    displayTotalScore = liveGrade.totalScore;
   }
 
   const violations = db
@@ -630,6 +759,8 @@ router.get('/attempts/:id', async (req, res) => {
   res.json({
     attempt: {
       ...attempt,
+      total_score: displayTotalScore,
+      progress: calculateAttemptProgress(questions, answers, attempt.exam_version || 1),
       answers,
       grading_details: gradingDetails,
       section_scores: sectionScores
